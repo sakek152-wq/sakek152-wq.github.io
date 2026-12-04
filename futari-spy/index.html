@@ -60,8 +60,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .w.dim{opacity:.55}
 .w.kg{box-shadow:inset 0 0 0 3px var(--g),0 3px 0 var(--paper2)}
 .w.kg::before{content:"";position:absolute;top:4px;left:4px;width:9px;height:9px;border-radius:50%;background:var(--g)}
-.w.ka{box-shadow:inset 0 0 0 3px #111,0 3px 0 var(--paper2)}
-.w.ka::before{content:"✕";position:absolute;top:1px;left:4px;font-size:11px;color:var(--a);font-weight:800}
+.w.ka{background:repeating-linear-gradient(135deg,#43181c 0 7px,#2c0f12 7px 14px);color:#ffe3e3;box-shadow:inset 0 0 0 3px var(--a),0 3px 0 #120708}
+.w.ka::before{content:"✕";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--a);color:#fff;font-size:10px;line-height:16px;text-align:center;font-weight:800}
+.w.ka.dim{opacity:.8}
 .w.got{background:var(--g);color:#fff;box-shadow:0 3px 0 var(--g2);animation:flip .5s ease}
 .w.got::before{display:none}
 .w.got::after{content:"✓";position:absolute;top:2px;right:5px;font-size:12px}
@@ -144,7 +145,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <h2>ルール</h2>
   <ol class="rules">
     <li>ふたりで協力するゲーム。25枚の言葉のうち、<b>仲間（緑）15人</b>をぜんぶ見つけたら勝ち。</li>
-    <li>それぞれ自分だけの<b>秘密の地図</b>を持っている。自分の地図の<b>緑の縁</b>は、相手に当ててほしい言葉。<b>✕の縁</b>は相手に絶対選ばせちゃいけない暗殺者。</li>
+    <li>それぞれ自分だけの<b>秘密の地図</b>を持っている。自分の地図の<b>緑の縁</b>は、相手に当ててほしい言葉。<b>赤いしま模様（✕）</b>は相手に絶対選ばせちゃいけない暗殺者。</li>
     <li>ヒント番の人は<b>ひと言＋数字</b>でヒントを出す（例：「くだもの 2」）。盤にある言葉そのものは使えない。</li>
     <li>相手はカードを選ぶ。ヒントを出した人の地図で<b>緑</b>なら正解で、続けて選べる。<b>一般人</b>ならそのターン終わり。<b>暗殺者</b>なら即負け。</li>
     <li>1回ヒントを出すごとにターンを1つ使う。ヒント番は交代していく（自分の緑を全部見つけてもらった人は、もうヒントを出さない）。</li>
@@ -216,7 +217,7 @@ function renderDock(){
   if(!G||!G.words||G.phase==='lobby'){dock.hidden=true;return}
   dock.hidden=false;
   const m=meIdx(),head=(t,s)=>`<div class="hd">${t}</div>${s?`<p class="sub">${s}</p>`:''}`;
-  const legend=myKey?`<div class="legend"><span><i style="background:var(--g)"></i>あなたの地図の緑（相手に当ててほしい）</span><span><i style="background:#111;box-shadow:inset 0 0 0 2px var(--a)"></i>✕ 暗殺者</span></div><button class="tog" data-a="tog">${showKey?'自分の地図を隠す':'自分の地図を表示'}</button>`:'';
+  const legend=myKey?`<div class="legend"><span><i style="background:var(--g)"></i>あなたの地図の緑（相手に当ててほしい）</span><span><i style="background:#43181c;box-shadow:inset 0 0 0 2px var(--a)"></i>暗殺者（相手に選ばせたら即負け）</span></div><button class="tog" data-a="tog">${showKey?'自分の地図を隠す':'自分の地図を表示'}</button>`:'';
   let h='';
   if(m<0){h=head('観戦中','このゲームはふたり用です')}
   else if(G.phase==='clue'){
@@ -349,13 +350,13 @@ async function publishKey(){
 function showAnswer(){
   const ov=$('#ansOv'),c=$('#ansCard');if(!G)return;
   const keys=G.players.map((p,i)=>{const r=reveals[p.uid];return p.uid===uid?myKey:(r&&r.g===G.gid?r.key:null)});
-  const col=k=>k==='g'?'var(--g)':k==='a'?'#111':'var(--paper2)';
+  const col=k=>k==='g'?'var(--g)':k==='a'?'var(--a)':'var(--paper2)';
   const cells=G.words.map((w,i)=>`<div class="w${G.found[i]?' got':''}">${esc(w)}<span class="ans">${keys.map(k=>`<i style="--c:${k?col(k[i]):'#0003'}"></i>`).join('')}</span></div>`).join('');
   const hist=(G.hist||[]).map(h=>{const gc=h.g<0?'var(--a)':COLORS[h.g];
     const rs=h.r.map(x=>x.i===-2?'<span class="s">緑をぜんぶ発見</span>':x.i<0?'<span class="s">やめた</span>':`<span class="${x.k}">${esc(G.words[x.i])}</span>`).join('');
     return `<li style="--c:${gc}"><b>${h.g<0?'サドンデス':nm(h.g)+'のヒント'}</b>　${h.g<0?'':`「${esc(h.w)}」${h.n}`}<div class="r">${rs||'<span class="s">—</span>'}</div></li>`}).join('');
   const miss=keys.some(k=>!k);
-  c.innerHTML=`<h2>答え合わせ</h2><p>下の帯：左が${nm(0)}、右が${nm(1)}の地図（緑＝仲間・黒＝暗殺者・ベージュ＝一般人）${miss?'。相手の地図はまだ届いていません':''}</p><div class="agrid">${cells}</div><h2 style="font-size:20px">ヒントの記録</h2><ol class="hl">${hist||'<li>まだありません</li>'}</ol><button class="btn go" id="ansClose">閉じる</button>`;
+  c.innerHTML=`<h2>答え合わせ</h2><p>下の帯：左が${nm(0)}、右が${nm(1)}の地図（緑＝仲間・赤＝暗殺者・ベージュ＝一般人）${miss?'。相手の地図はまだ届いていません':''}</p><div class="agrid">${cells}</div><h2 style="font-size:20px">ヒントの記録</h2><ol class="hl">${hist||'<li>まだありません</li>'}</ol><button class="btn go" id="ansClose">閉じる</button>`;
   $('#ansClose').onclick=()=>{ov.hidden=true};ov.hidden=false;
 }
 
