@@ -24,6 +24,8 @@ button{cursor:pointer;border:0;background:none}
 button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .disp,h2{font-family:"Dela Gothic One",system-ui,sans-serif;font-weight:400;line-height:1.05;margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.home{justify-self:start;color:var(--mute);font-size:14px;font-weight:800;text-decoration:none;padding:6px 0}
+.home:hover{color:var(--ink)}
 </style></head><body>
 
 <style>
@@ -732,6 +734,7 @@ function showHome(msg){
   $('#lobby').hidden=false;
   const keep=$('#nm')?.value,off=online?'':'disabled';
   card.innerHTML=`<h2>とどけ恋文</h2><p>手札は1枚。引いて、出して、推理して。最後まで恋文を守りぬけ（2〜6人）。</p>
+  <a class="home" href="../">← ゲーム一覧へ</a>
   <label class="field">ニックネーム<input class="inp" id="nm" maxlength="8" autocomplete="nickname"></label>
   <button class="btn hot" id="mk" ${off}>部屋をつくる</button>
   <div class="or">友だちの部屋に入る</div>
