@@ -6,6 +6,14 @@
 <meta property="og:title" content="ボードゲーム保管庫">
 <meta property="og:description" content="合言葉で集まって遊ぶ、オンラインのボードゲーム集。">
 <meta name="theme-color" content="#14121b">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="保管庫">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <style>
@@ -126,12 +134,43 @@ h1{font:400 clamp(32px,7vw,52px)/1.05 "Dela Gothic One",system-ui,sans-serif;mar
 .how b::before{counter-increment:s;content:counter(s) ". ";color:var(--mute)}
 .how p{margin:0;color:var(--mute);font-size:14px}
 footer{margin-top:40px;color:var(--mute);font-size:12px}
+.app{margin-top:28px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start;background:#1e1b28;border-radius:18px;padding:16px 18px;box-shadow:0 0 0 1px var(--line)}
+.app[hidden]{display:none}
+.appicon img{display:block;border-radius:15px;box-shadow:0 6px 16px #0008}
+.apptx b{font:400 18px "Dela Gothic One",sans-serif}
+.apptx p{margin:4px 0 8px;color:var(--mute);font-size:14px}
+.appsteps{margin:0;padding-left:1.1em;display:grid;gap:4px;color:var(--mute);font-size:13px}
+.appsteps b{font:inherit;font-weight:800;color:var(--ink)}
+.appbtn{margin-top:10px;min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#f4efe4;color:#14121b;font:inherit;font-weight:800;cursor:pointer}
+.appbtn[hidden]{display:none}
 </style>
   <div class="how">
     <div><b>ゲームを選ぶ</b><p>遊びたい箱をタップ。</p></div>
     <div><b>部屋をつくる</b><p>ニックネームを入れて「部屋をつくる」。</p></div>
     <div><b>招待リンクを送る</b><p>友だちはリンクを開いて「参加」するだけ。</p></div>
   </div>
+  <section class="app" id="appBox">
+    <div class="appicon"><img src="/icon.svg" alt="" width="64" height="64"></div>
+    <div class="apptx"><b>アプリとして使う</b>
+      <p id="appHow">ホーム画面に追加すると、アプリみたいに全画面で遊べる。更新も開くたびに自動で反映される。</p>
+      <ul class="appsteps">
+        <li><b>iPhone</b>：Safariで開いて、共有ボタン（□↑）→「ホーム画面に追加」</li>
+        <li><b>Android</b>：Chromeのメニュー（︙）→「ホーム画面に追加」または「アプリをインストール」</li>
+      </ul>
+      <button class="appbtn" id="appBtn" hidden>この端末にインストール</button>
+    </div>
+  </section>
   <footer>市販のボードゲームのルールを参考にした、非公式のファンメイド作品です。</footer>
 </div>
+<script>
+{
+  const box=document.getElementById('appBox'),btn=document.getElementById('appBtn');
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if(standalone)box.hidden=true;
+  let ev=null;
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;btn.hidden=false});
+  btn.onclick=async()=>{if(!ev)return;ev.prompt();await ev.userChoice.catch(()=>{});ev=null;btn.hidden=true};
+  addEventListener('appinstalled',()=>{box.hidden=true});
+}
+</script>
 </body></html>
