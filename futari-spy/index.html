@@ -145,8 +145,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .alg{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:800}
 .alg span{padding:3px 10px;border-radius:999px}
 .alg .ag{background:var(--g);color:#fff}.alg .aa{background:var(--a);color:#fff}.alg .an{background:var(--paper);color:#2a2420;opacity:.7}.alg .fx2{background:#0004}
-.home{justify-self:start;color:var(--mute);font-size:14px;font-weight:800;text-decoration:none;padding:6px 0}
-.home:hover{color:var(--ink)}
+.home{position:fixed;top:max(env(safe-area-inset-top),10px);left:max(env(safe-area-inset-left),10px);z-index:40;display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:800;text-decoration:none;box-shadow:0 4px 14px #0007}
+.home:hover{filter:brightness(1.1)}
+#lobby{padding-top:66px}
 .hl{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}
 .hl li{padding:8px 10px;border-radius:12px;background:#0003;border-left:4px solid var(--c)}
 .hl .r{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
@@ -471,7 +472,7 @@ function showHome(msg){
   $('#lobby').hidden=false;
   const keep=$('#nm')?.value,off=online?'':'disabled';
   card.innerHTML=`<h2>ふたりスパイ</h2><p>ふたりで協力する言葉あてゲーム。ひと言のヒントで、相手に15枚の正解を見つけてもらおう。</p>
-  <a class="home" href="../">← ゲーム一覧へ</a>
+  <a class="home" href="../">← ゲーム一覧</a>
   <label class="field">ニックネーム<input class="inp" id="nm" maxlength="8" autocomplete="nickname"></label>
   <button class="btn hot" id="mk" ${off}>部屋をつくる</button>
   <div class="or">友だちの部屋に入る</div>
