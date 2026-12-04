@@ -24,8 +24,9 @@ button{cursor:pointer;border:0;background:none}
 button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .disp,h2{font-family:"Dela Gothic One",system-ui,sans-serif;font-weight:400;line-height:1.05;margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.home{justify-self:start;color:var(--mute);font-size:14px;font-weight:800;text-decoration:none;padding:6px 0}
-.home:hover{color:var(--ink)}
+.home{position:fixed;top:max(env(safe-area-inset-top),10px);left:max(env(safe-area-inset-left),10px);z-index:40;display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:800;text-decoration:none;box-shadow:0 4px 14px #0007}
+.home:hover{filter:brightness(1.1)}
+#lobby{padding-top:66px}
 </style></head><body>
 
 <style>
@@ -395,7 +396,7 @@ function showHome(msg){
   $('#lobby').hidden=false;
   const keep=$('#nm')?.value,off=online?'':'disabled';
   card.innerHTML=`<h2>こころものさし</h2><p>1〜100の秘密の数字を、お題に沿ったたとえで伝え合って、みんなで小さい順に並べる協力ゲーム（2〜10人）。</p>
-  <a class="home" href="../">← ゲーム一覧へ</a>
+  <a class="home" href="../">← ゲーム一覧</a>
   <label class="field">ニックネーム<input class="inp" id="nm" maxlength="8" autocomplete="nickname"></label>
   <button class="btn hot" id="mk" ${off}>部屋をつくる</button>
   <div class="or">友だちの部屋に入る</div>
