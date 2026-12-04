@@ -1,52 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
-      <stop offset="0" stop-color="#3a3350"/>
-      <stop offset="1" stop-color="#14121b"/>
-    </radialGradient>
-    <filter id="sh" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity=".45"/>
-    </filter>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2540"/><stop offset="1" stop-color="#14121b"/></linearGradient>
+    <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#000" flood-opacity=".5"/></filter>
   </defs>
   <rect width="512" height="512" fill="url(#bg)"/>
-  <!-- 4つのゲームのカードを扇形に -->
-  <g filter="url(#sh)" transform="translate(256 392)">
-    <!-- つり橋ダウト：サイコロ -->
-    <g transform="rotate(-33) translate(-62 -270)">
-      <rect width="124" height="176" rx="18" fill="#ff7a59"/>
-      <rect x="12" y="12" width="100" height="152" rx="12" fill="#fff3e4"/>
-      <circle cx="40" cy="48" r="11" fill="#ff7a59"/><circle cx="84" cy="88" r="11" fill="#ff7a59"/><circle cx="40" cy="128" r="11" fill="#ff7a59"/>
-      <circle cx="84" cy="48" r="11" fill="#ff7a59"/><circle cx="84" cy="128" r="11" fill="#ff7a59"/>
-    </g>
-    <!-- ふたりスパイ：言葉の盤 -->
-    <g transform="rotate(-11) translate(-62 -288)">
-      <rect width="124" height="176" rx="18" fill="#34b37a"/>
-      <rect x="12" y="12" width="100" height="152" rx="12" fill="#eafaf1"/>
-      <rect x="24" y="34" width="34" height="30" rx="6" fill="#34b37a"/><rect x="66" y="34" width="34" height="30" rx="6" fill="#d8ccb4"/>
-      <rect x="24" y="72" width="34" height="30" rx="6" fill="#d8ccb4"/><rect x="66" y="72" width="34" height="30" rx="6" fill="#34b37a"/>
-      <rect x="24" y="110" width="34" height="30" rx="6" fill="#34b37a"/><rect x="66" y="110" width="34" height="30" rx="6" fill="#e5484d"/>
-    </g>
-    <!-- こころものさし：糸と数字札 -->
-    <g transform="rotate(11) translate(-62 -288)">
-      <rect width="124" height="176" rx="18" fill="#d9453b"/>
-      <rect x="12" y="12" width="100" height="152" rx="12" fill="#fff8ee"/>
-      <rect x="22" y="86" width="80" height="6" rx="3" fill="#d9453b"/>
-      <rect x="22" y="62" width="22" height="30" rx="5" fill="#fff8ee" stroke="#2e86de" stroke-width="5"/>
-      <rect x="51" y="62" width="22" height="30" rx="5" fill="#fff8ee" stroke="#e0a100" stroke-width="5"/>
-      <rect x="80" y="62" width="22" height="30" rx="5" fill="#fff8ee" stroke="#3a9e5c" stroke-width="5"/>
-      <rect x="34" y="118" width="56" height="12" rx="6" fill="#f1dccf"/>
-    </g>
-    <!-- とどけ恋文：ハートの封筒 -->
-    <g transform="rotate(33) translate(-62 -270)">
-      <rect width="124" height="176" rx="18" fill="#ff5d8f"/>
-      <rect x="12" y="12" width="100" height="152" rx="12" fill="#fff6ec"/>
-      <rect x="22" y="58" width="80" height="58" rx="8" fill="#ffd1df"/>
-      <path d="M22 62 L62 94 L102 62" fill="none" stroke="#ff5d8f" stroke-width="6" stroke-linejoin="round"/>
-      <path d="M62 132 C44 118 40 108 48 101 C54 96 60 99 62 104 C64 99 70 96 76 101 C84 108 80 118 62 132Z" fill="#ff5d8f"/>
-    </g>
+  <!-- 棚 -->
+  <rect x="96" y="112" width="320" height="300" rx="20" fill="#3b3350"/>
+  <rect x="112" y="250" width="288" height="12" rx="4" fill="#5b5075"/>
+  <rect x="112" y="388" width="288" height="12" rx="4" fill="#5b5075"/>
+  <!-- 上の段：ゲームの箱 -->
+  <g filter="url(#sh)">
+    <rect x="128" y="150" width="58" height="100" rx="8" fill="#ff7a59"/><rect x="128" y="168" width="58" height="12" fill="#ffffff55"/>
+    <rect x="194" y="132" width="52" height="118" rx="8" fill="#34b37a"/><rect x="194" y="152" width="52" height="12" fill="#ffffff55"/>
+    <rect x="254" y="160" width="62" height="90" rx="8" fill="#d9453b"/><rect x="254" y="176" width="62" height="12" fill="#ffffff55"/>
+    <rect x="324" y="142" width="56" height="108" rx="8" fill="#ff5d8f"/><rect x="324" y="160" width="56" height="12" fill="#ffffff55"/>
   </g>
-  <!-- 保管庫の箱のふち -->
-  <rect x="150" y="350" width="212" height="64" rx="18" fill="#f4efe4"/>
-  <rect x="150" y="350" width="212" height="20" rx="10" fill="#d8ccb4"/>
-  <circle cx="256" cy="390" r="12" fill="#14121b"/>
+  <!-- 下の段：横に積んだ箱とサイコロ -->
+  <g filter="url(#sh)">
+    <rect x="132" y="350" width="150" height="38" rx="8" fill="#5ab0ff"/><rect x="146" y="314" width="126" height="36" rx="8" fill="#f2c14e"/><rect x="160" y="282" width="100" height="32" rx="8" fill="#a17be0"/>
+    <g transform="translate(306 310) rotate(-10)"><rect width="66" height="66" rx="14" fill="#fff3e4"/><circle cx="18" cy="18" r="7" fill="#2b2420"/><circle cx="48" cy="18" r="7" fill="#2b2420"/><circle cx="33" cy="33" r="7" fill="#2b2420"/><circle cx="18" cy="48" r="7" fill="#2b2420"/><circle cx="48" cy="48" r="7" fill="#2b2420"/></g>
+  </g>
 </svg>
