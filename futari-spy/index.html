@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ふたりスパイ</title>
+<meta name="description" content="ふたりで協力するワード推理ゲーム。ひと言のヒントで、相手に15人の仲間を見つけてもらおう。">
+<meta property="og:title" content="ふたりスパイ">
+<meta property="og:description" content="ひと言のヒントで仲間を探す、ふたり協力の言葉あてゲーム。">
+<meta name="theme-color" content="#17151f">
+<script src="../firebase-config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 夜の街で落ち合うふたりの密偵。静かで、でも緊張感のある協力戦
+   IDEA: 机に並んだ紙の名札カードと、自分だけが見られる秘密の地図
+   PICTURE: 5×5の紙カードの盤そのもの。自分の秘密は色の縁取りで重ねる
+   COLOUR and TYPE: 墨色の夜 / 紙のベージュ / 仲間の緑 / 危険の赤。Dela Gothic One + M PLUS Rounded 1c
+   LAYOUT: 1画面固定。上に状況バー、中央にカード盤、下に操作台 */
+:root{color-scheme:dark;--bg:#17151f;--card:#24212f;--line:#3a3549;--ink:#f3efe6;--mute:#a9a3b8;--paper:#efe7d6;--paper2:#d8ccb4;--g:#34b37a;--g2:#1f7d52;--a:#e5484d;--p0:#ff7a59;--p1:#5ab0ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--p0);outline-offset:2px}
+.disp,h2{font-family:"Dela Gothic One",system-ui,sans-serif;font-weight:400;line-height:1.05;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.app{height:100dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;padding:max(env(safe-area-inset-top),8px) max(env(safe-area-inset-right),10px) max(env(safe-area-inset-bottom),10px) max(env(safe-area-inset-left),10px);max-width:720px;margin:0 auto}
+.top{display:flex;align-items:center;gap:8px}
+.back{color:var(--mute);text-decoration:none;font-size:20px;font-weight:800;width:32px;min-height:38px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.brand{font-size:20px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border-radius:999px;background:var(--card);font-size:13px;font-weight:800}
+.pill[hidden]{display:none}.pill b{font-family:"Dela Gothic One",sans-serif;font-weight:400;letter-spacing:.08em;font-size:15px}
+.icon{flex:none;width:38px;height:38px;border-radius:50%;background:var(--card);font-weight:800;font-size:17px}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;white-space:nowrap;background:var(--card);border-radius:14px;padding:8px 12px;font-size:13px;font-weight:800}
+.bar[hidden]{display:none}
+.toks{display:flex;gap:2px;flex:none}.toks i{width:9px;height:9px;border-radius:50%;background:var(--paper2)}.toks i.u{background:#0005;box-shadow:inset 0 0 0 2px var(--line)}
+.found{margin-left:auto;display:flex;align-items:center;gap:6px}
+.found b{font:400 18px "Dela Gothic One",sans-serif;color:var(--g)}
+.who{display:flex;align-items:center;gap:6px}.who i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+</style>
+<div class="app">
+  <header class="top">
+    <a class="back" href="../" aria-label="ゲーム一覧に戻る" title="ゲーム一覧">←</a>
+    <div class="brand disp">ふたりスパイ</div>
+    <span class="pill" id="roomPill" hidden>合言葉 <b id="roomCode"></b></span>
+    <button class="icon" id="helpBtn" aria-label="ルールを見る">?</button>
+  </header>
+  <div class="bar" id="bar" hidden></div>
+
+<style>
+.boardwrap{position:relative;min-height:0;display:grid;place-items:center}
+.grid{width:min(100%,560px);height:100%;max-height:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:6px}
+.w{position:relative;display:grid;place-items:center;padding:4px 3px;border-radius:10px;background:var(--paper);color:#2a2420;font-weight:800;font-size:clamp(11px,3.4vw,16px);line-height:1.15;text-align:center;word-break:keep-all;overflow-wrap:anywhere;box-shadow:0 3px 0 var(--paper2);transition:transform .15s,background .3s,color .3s,opacity .3s}
+.w:disabled{cursor:default}
+.w.can:hover{transform:translateY(-2px)}
+.w.can{box-shadow:0 3px 0 var(--paper2),0 0 0 2px #fff6}
+.w.dim{opacity:.55}
+.w.kg{box-shadow:inset 0 0 0 3px var(--g),0 3px 0 var(--paper2)}
+.w.kg::before{content:"";position:absolute;top:4px;left:4px;width:9px;height:9px;border-radius:50%;background:var(--g)}
+.w.ka{box-shadow:inset 0 0 0 3px #111,0 3px 0 var(--paper2)}
+.w.ka::before{content:"✕";position:absolute;top:1px;left:4px;font-size:11px;color:var(--a);font-weight:800}
+.w.got{background:var(--g);color:#fff;box-shadow:0 3px 0 var(--g2);animation:flip .5s ease}
+.w.got::before{display:none}
+.w.got::after{content:"✓";position:absolute;top:2px;right:5px;font-size:12px}
+.w.dead{background:#111;color:var(--a);box-shadow:0 0 0 3px var(--a);animation:boom .5s}
+@keyframes flip{0%{transform:rotateY(90deg)}100%{transform:none}}
+@keyframes boom{20%{transform:scale(1.15) rotate(-4deg)}40%{transform:rotate(4deg)}100%{transform:none}}
+.w.pend{animation:think .7s ease-in-out infinite alternate}
+@keyframes think{to{transform:scale(.94);opacity:.7}}
+.marks{position:absolute;bottom:3px;right:4px;display:flex;gap:2px}
+.marks i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--paper);animation:drop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes drop{from{transform:translateY(-14px);opacity:0}}
+.w.got .marks i{box-shadow:0 0 0 2px var(--g)}
+.ans{position:absolute;inset:auto 0 0 0;height:6px;display:flex;border-radius:0 0 10px 10px;overflow:hidden}
+.ans i{flex:1;background:var(--c)}
+.fx{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:5}
+.fx[hidden]{display:none}
+.fx .pane{display:grid;justify-items:center;gap:6px;padding:16px 22px;border-radius:22px;background:#0d0b12ee;box-shadow:0 18px 50px #000c;animation:pop .35s cubic-bezier(.3,1.6,.5,1);max-width:86%;text-align:center}
+@keyframes pop{from{transform:scale(.3)}}
+.fx .big{font:400 clamp(30px,9vw,52px)/1.05 "Dela Gothic One",sans-serif;color:var(--fc,var(--ink))}
+.fx .sm{font-size:13px;color:var(--mute);font-weight:800}
+</style>
+  <div class="boardwrap"><div class="grid" id="grid"></div><div class="fx" id="fx" hidden></div></div>
+
+<style>
+.dock{display:grid;gap:8px;background:var(--card);border-radius:18px;padding:12px}
+.dock[hidden]{display:none}
+.hd{font:400 20px/1.25 "Dela Gothic One",sans-serif}
+.sub{margin:0;font-size:13px;color:var(--mute)}
+.sub:empty{display:none}
+.clue{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.clue b{font:400 26px "Dela Gothic One",sans-serif}
+.clue span{font:400 20px "Dela Gothic One",sans-serif;color:var(--p1)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px}
+.cin{display:grid;grid-template-columns:minmax(0,1fr) 76px auto;gap:8px}
+.inp,.sel{min-height:50px;border-radius:12px;border:2px solid var(--line);background:#0f0d15;padding:0 12px;font-size:17px}
+.btn{position:relative;min-height:50px;border-radius:14px;background:#332e42;font-weight:800;font-size:16px;padding:0 14px;box-shadow:0 4px 0 #0c0a10;transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #0c0a10}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.hot{background:var(--p0);color:#2a0d05;box-shadow:0 4px 0 #8f3a24}
+.btn.go{background:var(--g);color:#05210f;box-shadow:0 4px 0 var(--g2)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:12px;height:12px;border-radius:3px}
+.tog{font-size:12px;color:var(--mute);text-decoration:underline;justify-self:start;min-height:30px}
+</style>
+  <section class="dock" id="dock" aria-live="polite" hidden></section>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:14px;background:#08070cef}
+.ov[hidden]{display:none}
+.card{width:min(440px,100%);max-height:100%;overflow:auto;background:var(--card);border-radius:22px;padding:20px;display:grid;gap:12px;box-shadow:0 20px 60px #000a}
+.card.wide{width:min(600px,100%)}
+.card h2{font-size:28px}
+.card p{margin:0;color:var(--mute);font-size:14px}
+.field{display:grid;gap:4px;font-size:13px;font-weight:800;color:var(--mute)}
+.code-inp{text-transform:uppercase;letter-spacing:.3em;font-family:"Dela Gothic One",sans-serif;text-align:center}
+.join{display:grid;grid-template-columns:1fr auto;gap:8px}
+.or{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:12px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.err{color:#ff9d80;font-size:13px;min-height:1em;margin:0}
+.bigcode{font:400 50px/1 "Dela Gothic One",sans-serif;letter-spacing:.12em;text-align:center;background:#0f0d15;border-radius:16px;padding:14px}
+.seats{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.seats li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;background:#0003;font-weight:800}
+.seats li i{width:14px;height:14px;border-radius:50%;background:var(--c)}
+.seats li.empty{color:var(--mute);font-weight:500;border:2px dashed var(--line);background:none}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg .btn[aria-pressed=true]{background:var(--paper);color:#2a2420;box-shadow:0 4px 0 var(--paper2)}
+.rules{margin:0;padding-left:1.2em;color:var(--mute);font-size:14px;display:grid;gap:6px}.rules b{color:var(--ink)}
+.agrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.agrid .w{min-height:46px;font-size:12px;animation:none}
+.hl{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}
+.hl li{padding:8px 10px;border-radius:12px;background:#0003;border-left:4px solid var(--c)}
+.hl .r{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.hl .r span{font-size:12px;padding:2px 8px;border-radius:999px;background:#0005}
+.hl .r .g{background:var(--g);color:#05210f}.hl .r .a{background:var(--a);color:#fff}.hl .r .n{background:var(--paper2);color:#2a2420}.hl .r .s{background:none;color:var(--mute)}
+</style>
+<div class="ov" id="lobby"><div class="card" id="lobbyCard"><h2>ふたりスパイ</h2><p>読み込み中…</p></div></div>
+<div class="ov" id="ansOv" hidden><div class="card wide" id="ansCard"></div></div>
+<div class="ov" id="help" hidden><div class="card">
+  <h2>ルール</h2>
+  <ol class="rules">
+    <li>ふたりで協力するゲーム。25枚の言葉のうち、<b>仲間（緑）15人</b>をぜんぶ見つけたら勝ち。</li>
+    <li>それぞれ自分だけの<b>秘密の地図</b>を持っている。自分の地図の<b>緑の縁</b>は、相手に当ててほしい言葉。<b>✕の縁</b>は相手に絶対選ばせちゃいけない暗殺者。</li>
+    <li>ヒント番の人は<b>ひと言＋数字</b>でヒントを出す（例：「くだもの 2」）。盤にある言葉そのものは使えない。</li>
+    <li>相手はカードを選ぶ。ヒントを出した人の地図で<b>緑</b>なら正解で、続けて選べる。<b>一般人</b>ならそのターン終わり。<b>暗殺者</b>なら即負け。</li>
+    <li>1回ヒントを出すごとにターンを1つ使う。ヒント番は交代していく（自分の緑を全部見つけてもらった人は、もうヒントを出さない）。</li>
+    <li>ターンを使い切ったら<b>サドンデス</b>。ヒントなしで、相手の緑だと思う言葉を選ぶ。ひとつでも外したら負け。</li>
+  </ol>
+  <p>ふたりの地図は、緑3枚が共通。自分の✕3枚は、相手の地図では「緑・一般人・✕」のどれかになっている。</p>
+  <button class="btn go" id="helpClose">閉じる</button>
+</div></div>
+
+<script>
+{
+const COLORS=['#ff7a59','#5ab0ff'];
+const WORDS='りんご みかん ぶどう バナナ いちご すいか もも レモン メロン くり パン ごはん ラーメン カレー すし おにぎり ケーキ クッキー チョコ アイス ドーナツ たまご チーズ ミルク コーヒー おちゃ ジュース みず こおり あめ ゆき かぜ かみなり にじ たいよう つき ほし くも うみ やま かわ もり しま さばく いけ たき はな き くさ はっぱ たね ねこ いぬ うさぎ くま ぞう きりん ライオン トラ さる ぶた うし うま ひつじ にわとり ペンギン イルカ くじら さめ たこ いか かに カメ かえる へび とり はと からす ふくろう ちょう はち あり くも くわがた せみ ほたる ドラゴン ゆうれい ロボット うちゅうじん にんじゃ さむらい おうさま ひめ まじょ かいぞく けいさつ いしゃ せんせい コック パイロット でんしゃ バス タクシー ひこうき ふね じてんしゃ ロケット エレベーター はし どうろ トンネル えき くうこう びょういん がっこう としょかん こうえん どうぶつえん すいぞくかん ゆうえんち しろ タワー おてら じんじゃ きょうかい びじゅつかん えいがかん ホテル コンビニ スーパー ほんや パンや はなや ぎんこう ゆうびん いえ へや まど ドア かいだん やね にわ ベッド まくら つくえ いす ソファ テレビ れいぞうこ でんわ スマホ パソコン カメラ とけい かぎ かさ かばん さいふ めがね ぼうし くつ てぶくろ マフラー コート シャツ スカート ネクタイ ゆびわ かがみ くし はぶらし タオル せっけん ふろ シャワー トイレ ほうき バケツ はさみ のり えんぴつ けしゴム ノート ほん てがみ きって しんぶん ちず じしょ カレンダー ピアノ ギター ドラム ふえ うた ダンス えいが まんが ゲーム サッカー やきゅう テニス すいえい スキー マラソン ボール バット ラケット メダル トロフィー はた ふうせん プレゼント リボン ろうそく はなび まつり おみくじ たからばこ にんぎょう つみき パズル トランプ サイコロ コイン おかね たから ほうせき きん ぎん てつ いし すな どろ ひ けむり ひかり かげ おと におい こえ ゆめ なぞ ひみつ あいことば じかん むかし みらい あさ ひる よる はる なつ あき ふゆ たんじょうび クリスマス おしょうがつ かぜひき ねつ くすり ほうたい きゅうきゅうしゃ しょうぼうしゃ パトカー ヘリ ちきゅう かせい ブラックホール いんせき こおりやま かざん じしん つなみ たいふう'.split(' ').filter((w,i,a)=>w&&a.indexOf(w)===i);
+const KEYDIST=[['g','g',3],['g','a',1],['g','n',5],['a','g',1],['a','n',1],['a','a',1],['n','g',5],['n','a',1],['n','n',7]];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+let db=null,uid=null,code=null,G=null,gref=null,unG=null,unS=null,unR=null,seats=[],online=false;
+let myKey=null,keyGid=-1,reveals={},revealed=-1,resolving=-1,remainSent='',showKey=true,busy=false,lastFx='',winSent=-1,passSent=-1,tokSel=9;
+const grid=$('#grid'),dock=$('#dock'),bar=$('#bar'),fx=$('#fx');
+
+/* ---------- 基本 ---------- */
+const meIdx=()=>G?G.players.findIndex(p=>p.uid===uid):-1;
+const P=i=>G.players[i];
+const nm=i=>esc(G.players[i]?.name||'だれか');
+function makeKeys(){const idx=shuffle([...Array(25).keys()]);const A=[],B=[];let p=0;for(const [a,b,c] of KEYDIST)for(let k=0;k<c;k++){const i=idx[p++];A[i]=a;B[i]=b}return [A,B]}
+const myRemain=s=>myKey?myKey.filter((k,i)=>k==='g'&&!s.found[i]).length:null;
+const foundN=s=>s.found.filter(Boolean).length;
+
+/* ---------- 盤 ---------- */
+function canPick(i){
+  const m=meIdx();if(!G||m<0||G.pend||G.found[i])return false;
+  if(G.phase==='guess')return m!==G.giver&&!(G.bys[i]||'').includes(String(G.giver));
+  if(G.phase==='sudden')return !(G.bys[i]||'').includes(String(1-m));
+  return false;
+}
+function renderGrid(){
+  if(!G||!G.words){grid.innerHTML='';return}
+  const over=G.phase==='over';
+  grid.innerHTML=G.words.map((w,i)=>{
+    const c=['w'];
+    if(G.found[i])c.push('got');
+    else if(over&&G.result&&G.result.i===i&&!G.result.win)c.push('dead');
+    else if(showKey&&myKey){if(myKey[i]==='g')c.push('kg');else if(myKey[i]==='a')c.push('ka')}
+    const can=canPick(i);if(can)c.push('can');
+    if(G.pend&&G.pend.i===i)c.push('pend');
+    if((G.phase==='guess'||G.phase==='sudden')&&!can&&!G.found[i]&&meIdx()>=0&&!(G.pend&&G.pend.i===i)&&(G.phase==='sudden'||meIdx()!==G.giver))c.push('dim');
+    const mk=(G.bys[i]||'').split('').map(o=>`<i style="--c:${COLORS[o]}" title="${nm(+o)}の地図では一般人"></i>`).join('');
+    return `<button class="${c.join(' ')}" data-i="${i}" ${can?'':'disabled'}>${esc(w)}${mk?`<span class="marks">${mk}</span>`:''}</button>`}).join('');
+}
+grid.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b&&!b.disabled)pick(+b.dataset.i)});
+
+function renderBar(){
+  if(!G||!G.words||G.phase==='lobby'){bar.hidden=true;return}
+  bar.hidden=false;
+  const toks=Array.from({length:G.maxTok},(_,k)=>`<i class="${k<G.maxTok-G.tokens?'u':''}"></i>`).join('');
+  const turn=G.phase==='sudden'?'サドンデス':G.phase==='over'?'おしまい':`<span class="who" style="--c:${COLORS[G.giver]}"><i></i>${nm(G.giver)}のヒント</span>`;
+  bar.innerHTML=`<span>残り</span><span class="toks">${toks}</span>${turn}<span class="found">仲間<b>${foundN(G)}</b>/15</span>`;
+}
+function fxShow(html,col,ms){fx.innerHTML=`<div class="pane" style="--fc:${col||'var(--ink)'}">${html}</div>`;fx.hidden=false;clearTimeout(fx._t);fx._t=setTimeout(()=>{fx.hidden=true},ms||1600)}
+
+/* ---------- 操作台 ---------- */
+function renderDock(){
+  if(!G||!G.words||G.phase==='lobby'){dock.hidden=true;return}
+  dock.hidden=false;
+  const m=meIdx(),head=(t,s)=>`<div class="hd">${t}</div>${s?`<p class="sub">${s}</p>`:''}`;
+  const legend=myKey?`<div class="legend"><span><i style="background:var(--g)"></i>あなたの地図の緑（相手に当ててほしい）</span><span><i style="background:#111;box-shadow:inset 0 0 0 2px var(--a)"></i>✕ 暗殺者</span></div><button class="tog" data-a="tog">${showKey?'自分の地図を隠す':'自分の地図を表示'}</button>`:'';
+  let h='';
+  if(m<0){h=head('観戦中','このゲームはふたり用です')}
+  else if(G.phase==='clue'){
+    if(m===G.giver){
+      const r=myRemain(G);
+      h=head('ヒントを出す',`あなたの緑はあと${r??'?'}枚。ひと言と、当てはまる枚数を送ってね`);
+      h+=`<div class="cin"><input class="inp" id="cw" maxlength="12" placeholder="ひと言" autocomplete="off"><select class="sel" id="cn">${[1,2,3,4,5,6,7,8,9,0].map(n=>`<option value="${n}">${n}</option>`).join('')}</select><button class="btn hot" data-a="clue">送る</button></div><p class="sub" data-err></p>`+legend;
+    }else h=head(`${nm(G.giver)}がヒントを考え中…`,'あなたは当てる番。待っててね')+legend;
+  }else if(G.phase==='guess'){
+    const c=G.clue||{};
+    const ch=`<div class="clue"><b>「${esc(c.w)}」</b><span>${c.n}</span></div>`;
+    if(m===G.giver)h=ch+`<p class="sub">${nm(1-m)}が選んでいます…（${G.guesses}枚正解）</p>`+legend;
+    else{h=ch+`<p class="sub">${G.pend?'答え合わせ中…':'ヒントに合うカードをタップ。正解なら続けて選べる'}</p>`;h+=`<button class="btn" data-a="stop" ${G.guesses<1||G.pend?'disabled':''}>ここでやめる（ターン終了）</button>`+legend}
+  }else if(G.phase==='sudden'){
+    h=head('サドンデス！',`ヒントなし。${nm(1-m)}の緑だと思う言葉を選ぶ。ひとつでも外したら負け`)+legend;
+  }else if(G.phase==='over'){
+    const r=G.result||{};
+    h=head(r.win?'ミッション成功！':'ミッション失敗…',esc(r.why||''));
+    h+=`<div class="row"><button class="btn go" data-a="ans">答え合わせ</button>${G.host===uid?'<button class="btn hot" data-a="again">もう一度</button>':''}<button class="btn" data-a="leave">部屋を出る</button></div>`;
+    if(G.host!==uid)h+='<p class="sub">次のゲームはホストが始めます</p>';
+  }
+  const keep=$('#cw')?.value;
+  dock.innerHTML=h;
+  if(keep&&$('#cw'))$('#cw').value=keep;
+}
+dock.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;
+  const a=b.dataset.a;
+  if(a==='clue')sendClue();else if(a==='stop')pick(-1);
+  else if(a==='tog'){showKey=!showKey;renderGrid();renderDock()}
+  else if(a==='ans')showAnswer();else if(a==='again')again();else if(a==='leave')leave();
+});
+dock.addEventListener('keydown',e=>{if(e.target.id==='cw'&&e.key==='Enter')sendClue()});
+
+/* ---------- 行動 ---------- */
+async function save(s){s.ts=Date.now();try{await gref.set(s)}catch(e){flash('保存できませんでした。通信を確認してね')}}
+function flash(t){const e=dock.querySelector('[data-err]')||$('#err');if(e){e.textContent=t;e.style.color='#ff9d80'}}
+async function sendClue(){
+  if(busy||G.phase!=='clue'||meIdx()!==G.giver)return;
+  const w=($('#cw').value||'').trim(),n=+$('#cn').value;
+  if(!w)return flash('ヒントの言葉を入れてね');
+  if(/\s/.test(w))return flash('ヒントはひと言だけ');
+  if(G.words.some(x=>x===w))return flash('盤にある言葉そのものは使えないよ');
+  busy=true;const s=clone(G);
+  Object.assign(s,{phase:'guess',clue:{w,n},guesses:0,pend:null});
+  s.hist=[...(s.hist||[]),{g:s.giver,w,n,r:[]}];
+  await save(s);busy=false;
+}
+async function pick(i){
+  if(busy||!G||G.pend)return;
+  if(i>=0&&!canPick(i))return;
+  if(i<0&&(G.phase!=='guess'||G.guesses<1))return;
+  busy=true;
+  try{await gref.update({pend:{i,by:uid,n:G.seq},ts:Date.now()})}catch(e){flash('送れませんでした')}
+  busy=false;
+}
+function endTurn(s){
+  s.tokens--;s.clue=null;s.guesses=0;
+  if(s.tokens<=0){s.phase='sudden';return}
+  s.phase='clue';
+  const o=1-s.giver;
+  if((s.remain||{})[s.players[o].uid]!==0)s.giver=o;
+}
+function lose(s,why,i){s.phase='over';s.result={win:false,why,i}}
+async function resolve(){
+  const p=G.pend,m=meIdx();if(!p||!myKey||resolving===G.seq)return;
+  const byIdx=G.players.findIndex(x=>x.uid===p.by);if(byIdx<0||byIdx===m)return;
+  resolving=G.seq;
+  const s=clone(G);s.pend=null;s.seq++;
+  const h=s.hist[s.hist.length-1];
+  if(p.i<0){if(h)h.r.push({i:-1,k:'s'});endTurn(s)}
+  else{
+    const k=myKey[p.i];
+    if(s.phase==='sudden'){
+      s.hist.push({g:-1,w:'サドンデス',n:'',r:[{i:p.i,k}]});
+      if(k==='g')s.found[p.i]=true;else lose(s,k==='a'?`サドンデスで暗殺者「${G.words[p.i]}」を選んでしまった`:`サドンデスで「${G.words[p.i]}」を外した`,p.i);
+    }else if(s.phase==='guess'&&m===s.giver){
+      h.r.push({i:p.i,k});
+      if(k==='g'){s.found[p.i]=true;s.guesses++;if(myRemain(s)===0){h.r.push({i:-2,k:'c'});endTurn(s)}}
+      else if(k==='n'){s.bys[p.i]=(s.bys[p.i]||'')+String(m);endTurn(s)}
+      else lose(s,`暗殺者「${G.words[p.i]}」に当たってしまった`,p.i);
+    }else return;
+  }
+  s.remain={...(s.remain||{}),[uid]:myRemain(s)};
+  winCheck(s);
+  await save(s);
+}
+function winCheck(s){
+  if(s.phase==='over')return;
+  const rm=s.remain||{};
+  if(foundN(s)>=15||s.players.every(p=>rm[p.uid]===0)){s.phase='over';s.result={win:true,why:`${s.maxTok-s.tokens}ターンで15人そろった`}}
+}
+async function drive(){
+  const m=meIdx();if(!G||m<0||!myKey||!G.words)return;
+  if(['clue','guess','sudden'].includes(G.phase)){
+    const r=myRemain(G),key=G.gid+':'+r;
+    if(G.remain?.[uid]!==r&&remainSent!==key){remainSent=key;gref.update({remain:{[uid]:r}}).catch(()=>{})}
+    if(G.players.every(p=>G.remain?.[p.uid]===0)&&winSent!==G.seq){winSent=G.seq;const s=clone(G);winCheck(s);if(s.phase==='over')save(s)}
+    if(G.phase==='clue'&&m===G.giver&&r===0&&passSent!==G.seq){passSent=G.seq;const s=clone(G);s.giver=1-m;save(s)}
+  }
+  if(G.pend&&G.pend.n===G.seq)resolve();
+  if(G.phase==='over')publishKey();
+}
+
+/* ---------- 演出 ---------- */
+function syncFx(prev){
+  if(!prev||!G||!G.hist)return;
+  const k=G.seq+':'+G.phase;if(k===lastFx)return;lastFx=k;
+  const h=G.hist[G.hist.length-1],last=h&&h.r[h.r.length-1];
+  if(G.phase==='over'){
+    if(G.result?.win)fxShow('<div class="big">ミッション成功！</div><div class="sm">15人の仲間がそろった</div>','var(--g)',2600);
+    else fxShow(`<div class="big">${G.result?.i!=null&&last&&last.k==='a'?'暗殺者！':'失敗…'}</div><div class="sm">${esc(G.result?.why||'')}</div>`,'var(--a)',2600);
+    return;
+  }
+  if(prev.seq===G.seq)return;
+  if(!last)return;
+  if(last.k==='g')fxShow(`<div class="big">正解！</div><div class="sm">「${esc(G.words[last.i])}」は仲間</div>`,'var(--g)',1100);
+  else if(last.k==='n')fxShow(`<div class="big">一般人…</div><div class="sm">「${esc(G.words[last.i])}」はハズレ。ターン終了</div>`,'var(--paper)',1500);
+  else if(last.k==='s')fxShow('<div class="big">ターン終了</div>','var(--paper)',1000);
+  else if(last.k==='c')fxShow(`<div class="big">コンプリート！</div><div class="sm">${nm(h.g)}の緑をぜんぶ見つけた</div>`,'var(--g)',1600);
+  if(G.phase==='sudden'&&prev.phase!=='sudden')setTimeout(()=>fxShow('<div class="big">サドンデス！</div><div class="sm">ヒントなし・外したら負け</div>','var(--a)',2200),1200);
+  if(G.phase==='clue'&&prev.phase!=='clue'&&G.giver!==prev.giver&&meIdx()===G.giver)setTimeout(()=>fxShow('<div class="big">あなたのヒント番</div>','var(--p0)',1300),1100);
+}
+
+/* ---------- 答え合わせ ---------- */
+async function publishKey(){
+  if(revealed===G.gid||!myKey||meIdx()<0)return;revealed=G.gid;
+  try{await db.doc(`duet/${code}/reveal/${uid}`).set({g:G.gid,key:myKey})}catch(e){}
+}
+function showAnswer(){
+  const ov=$('#ansOv'),c=$('#ansCard');if(!G)return;
+  const keys=G.players.map((p,i)=>{const r=reveals[p.uid];return p.uid===uid?myKey:(r&&r.g===G.gid?r.key:null)});
+  const col=k=>k==='g'?'var(--g)':k==='a'?'#111':'var(--paper2)';
+  const cells=G.words.map((w,i)=>`<div class="w${G.found[i]?' got':''}">${esc(w)}<span class="ans">${keys.map(k=>`<i style="--c:${k?col(k[i]):'#0003'}"></i>`).join('')}</span></div>`).join('');
+  const hist=(G.hist||[]).map(h=>{const gc=h.g<0?'var(--a)':COLORS[h.g];
+    const rs=h.r.map(x=>x.i===-2?'<span class="s">緑をぜんぶ発見</span>':x.i<0?'<span class="s">やめた</span>':`<span class="${x.k}">${esc(G.words[x.i])}</span>`).join('');
+    return `<li style="--c:${gc}"><b>${h.g<0?'サドンデス':nm(h.g)+'のヒント'}</b>　${h.g<0?'':`「${esc(h.w)}」${h.n}`}<div class="r">${rs||'<span class="s">—</span>'}</div></li>`}).join('');
+  const miss=keys.some(k=>!k);
+  c.innerHTML=`<h2>答え合わせ</h2><p>下の帯：左が${nm(0)}、右が${nm(1)}の地図（緑＝仲間・黒＝暗殺者・ベージュ＝一般人）${miss?'。相手の地図はまだ届いていません':''}</p><div class="agrid">${cells}</div><h2 style="font-size:20px">ヒントの記録</h2><ol class="hl">${hist||'<li>まだありません</li>'}</ol><button class="btn go" id="ansClose">閉じる</button>`;
+  $('#ansClose').onclick=()=>{ov.hidden=true};ov.hidden=false;
+}
+
+/* ---------- 部屋 ---------- */
+function applyState(ng){
+  const prev=G;G=ng;
+  if(G.phase==='lobby'){showRoom();grid.innerHTML='';bar.hidden=true;dock.hidden=true;return}
+  $('#lobby').hidden=true;
+  if(G.gid!==keyGid&&meIdx()>=0)loadKey();
+  renderBar();renderGrid();renderDock();syncFx(prev);drive();
+  if(!$('#ansOv').hidden)showAnswer();
+}
+async function loadKey(){
+  const g=G.gid;keyGid=g;myKey=null;
+  for(let t=0;t<8&&!myKey;t++){
+    try{const d=await db.doc(`duet/${code}/keys/${uid}_${g}`).get();if(d.exists)myKey=d.data().key}catch(e){}
+    if(!myKey)await sleep(700);
+  }
+  if(G&&G.gid===g){renderGrid();renderDock();drive()}
+}
+function enter(c){
+  code=c;ls.set('fsRoom',c);gref=db.doc(`duet/${c}`);
+  $('#roomPill').hidden=false;$('#roomCode').textContent=c;
+  unG?.();unS?.();unR?.();
+  const timer=setTimeout(()=>{if(!G)flash('部屋に接続できません')},10000);
+  unG=gref.onSnapshot(d=>{clearTimeout(timer);if(!d.exists){if(G)leave();return}applyState(d.data())},()=>flash('接続が切れました。開き直してね'));
+  unS=db.collection(`duet/${c}/seats`).onSnapshot(q=>{seats=q.docs.map(x=>({uid:x.id,...x.data()})).sort((a,b)=>a.t-b.t);if(G?.phase==='lobby')showRoom()},()=>{});
+  unR=db.collection(`duet/${c}/reveal`).onSnapshot(q=>{reveals={};q.docs.forEach(x=>reveals[x.id]=x.data());if(!$('#ansOv').hidden)showAnswer()},()=>{});
+}
+async function leave(){
+  unG?.();unS?.();unR?.();unG=unS=unR=null;
+  if(code&&G?.phase==='lobby'){try{await db.doc(`duet/${code}/seats/${uid}`).delete()}catch(e){}}
+  G=null;code=null;seats=[];myKey=null;keyGid=-1;ls.set('fsRoom',null);
+  $('#roomPill').hidden=true;grid.innerHTML='';bar.hidden=true;dock.hidden=true;$('#ansOv').hidden=true;
+  showHome();
+}
+const myName=()=>($('#nm')?.value||ls.get('tdName')||'').trim().slice(0,8);
+async function createRoom(){
+  const n=myName();if(!n)return flash('ニックネームを入れてね');ls.set('tdName',n);
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c,ok=false;
+  for(let i=0;i<5&&!ok;i++){c=Array.from({length:4},()=>A[rnd(24)]).join('');const d=await db.doc(`duet/${c}`).get();ok=!d.exists||Date.now()-(d.data().ts||0)>864e5}
+  try{
+    await db.doc(`duet/${c}`).set({phase:'lobby',host:uid,gid:0,ts:Date.now()});
+    await db.doc(`duet/${c}/seats/${uid}`).set({name:n,t:Date.now()});
+    enter(c);
+  }catch(e){flash('部屋を作れませんでした。通信を確認してね')}
+}
+async function joinRoom(){
+  const n=myName();if(!n)return flash('ニックネームを入れてね');ls.set('tdName',n);
+  const c=($('#cd').value||'').toUpperCase().replace(/[^A-Z]/g,'');if(c.length!==4)return flash('合言葉は4文字だよ');
+  const d=await db.doc(`duet/${c}`).get();
+  if(!d.exists)return flash('その部屋は見つかりません');
+  const g=d.data();
+  if(g.phase==='lobby'){try{await db.doc(`duet/${c}/seats/${uid}`).set({name:n,t:Date.now()})}catch(e){return flash('参加できませんでした')}}
+  enter(c);
+}
+async function startGame(){
+  const ss=seats.slice(0,2);if(ss.length<2||busy)return;busy=true;
+  const s=clone(G),gid=(s.gid||0)+1;
+  const words=shuffle([...WORDS]).slice(0,25),[A,B]=makeKeys();
+  s.players=ss.map(x=>({uid:x.uid,name:String(x.name||'だれか').slice(0,8)}));
+  try{
+    await db.doc(`duet/${code}/keys/${s.players[0].uid}_${gid}`).set({key:A});
+    await db.doc(`duet/${code}/keys/${s.players[1].uid}_${gid}`).set({key:B});
+  }catch(e){busy=false;return flash('地図を配れませんでした')}
+  Object.assign(s,{phase:'clue',gid,words,found:Array(25).fill(false),bys:Array(25).fill(''),tokens:tokSel,maxTok:tokSel,giver:rnd(2),clue:null,guesses:0,pend:null,seq:0,remain:{[s.players[0].uid]:9,[s.players[1].uid]:9},hist:[],result:null});
+  await save(s);busy=false;
+}
+async function again(){const s=clone(G);s.phase='lobby';await save(s)}
+async function invite(){
+  const url=location.origin+location.pathname+'#'+code,text=`ふたりスパイで遊ぼう！ 合言葉は ${code}`;
+  try{if(navigator.share){await navigator.share({title:'ふたりスパイ',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(text+'\n'+url);flash('招待リンクをコピーした！')}catch(e){flash(url)}
+}
+
+/* ---------- ロビー ---------- */
+const card=$('#lobbyCard');
+function showHome(msg){
+  $('#lobby').hidden=false;
+  const keep=$('#nm')?.value,off=online?'':'disabled';
+  card.innerHTML=`<h2>ふたりスパイ</h2><p>ふたりで協力する言葉あてゲーム。ひと言のヒントで、相手に15人の仲間を見つけてもらおう。</p>
+  <label class="field">ニックネーム<input class="inp" id="nm" maxlength="8" autocomplete="nickname"></label>
+  <button class="btn hot" id="mk" ${off}>部屋をつくる</button>
+  <div class="or">友だちの部屋に入る</div>
+  <div class="join"><input class="inp code-inp" id="cd" maxlength="4" placeholder="ABCD" autocapitalize="characters" aria-label="合言葉" ${off}><button class="btn go" id="jn" ${off}>参加</button></div>
+  <p class="err" id="err">${esc(msg||(online?'':'オンラインに接続中…'))}</p>`;
+  $('#nm').value=keep??(ls.get('tdName')||'');
+  $('#mk').onclick=createRoom;$('#jn').onclick=joinRoom;
+  $('#cd').onkeydown=e=>{if(e.key==='Enter')joinRoom()};
+  const hc=location.hash.slice(1).toUpperCase();if(/^[A-Z]{4}$/.test(hc))$('#cd').value=hc;
+}
+function showRoom(){
+  $('#lobby').hidden=false;
+  const host=G?.host===uid,ss=seats.slice(0,2),extra=seats.length>2&&!ss.some(x=>x.uid===uid);
+  const list=[0,1].map(i=>ss[i]?`<li style="--c:${COLORS[i]}"><i></i>${esc(ss[i].name)}${ss[i].uid===uid?'（あなた）':''}${G?.host===ss[i].uid?'<span style="margin-left:auto;font-size:12px;color:var(--mute)">ホスト</span>':''}</li>`:'<li class="empty">空き席</li>').join('');
+  card.innerHTML=`<h2>部屋に集合</h2><p>招待リンクを相手に送ってね。ふたりそろったら始められる。</p>
+  <div class="bigcode">${esc(code)}</div>
+  <button class="btn go" id="inv">招待リンクを送る</button>
+  <ul class="seats">${list}</ul>
+  ${extra?'<p>この部屋は満員です（ふたり用）</p>':''}
+  ${host?`<div class="field">ターン数<div class="seg"><button class="btn" data-t="9" aria-pressed="${tokSel===9}">9（ふつう）</button><button class="btn" data-t="11" aria-pressed="${tokSel===11}">11（やさしい）</button></div></div><button class="btn hot" id="st" ${ss.length<2?'disabled':''}>${ss.length<2?'相手を待っています…':'ふたりで開始'}</button>`:'<p>ホストが開始するのを待っています…</p>'}
+  <button class="btn" id="lv">部屋を出る</button><p class="err" id="err"></p>`;
+  if(host){$('#st').onclick=startGame;card.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tokSel=+b.dataset.t;showRoom()})}
+  $('#inv').onclick=invite;$('#lv').onclick=leave;
+}
+$('#helpBtn').onclick=()=>{$('#help').hidden=false};
+$('#helpClose').onclick=()=>{$('#help').hidden=true};
+setInterval(()=>{if(G&&G.pend&&G.pend.n===G.seq)drive()},1500);
+
+/* ---------- Firebase 接続 ---------- */
+const FB='https://www.gstatic.com/firebasejs/10.12.2/';
+function flat(o){const out={};for(const k in o){const v=o[k];if(k==='remain'&&v&&typeof v==='object')for(const j in v)out['remain.'+j]=v[j];else out[k]=v}return out}
+function makeDb(fs,f){
+  const wrap=s=>({id:s.id,exists:s.exists(),data:()=>s.data()});
+  const docRef=path=>{const r=fs.doc(f,path);return{id:r.id,path,
+    get:async()=>wrap(await fs.getDoc(r)),
+    set:d=>fs.setDoc(r,d),
+    update:d=>fs.updateDoc(r,flat(d)),
+    delete:()=>fs.deleteDoc(r),
+    onSnapshot:(cb,err)=>fs.onSnapshot(r,s=>cb(wrap(s)),err)}};
+  const colRef=path=>{const c=fs.collection(f,path);return{path,doc:id=>docRef(path+'/'+id),
+    onSnapshot:(cb,err)=>fs.onSnapshot(c,q=>cb({docs:q.docs.map(wrap)}),err)}};
+  return{doc:docRef,collection:colRef};
+}
+async function connect(){
+  if(window.tdBackend)return window.tdBackend;
+  const cfg=window.FIREBASE_CONFIG;
+  if(!cfg||!cfg.apiKey||/ここに/.test(cfg.apiKey))return{error:'setup'};
+  const [A,Au,Fs]=await Promise.all([import(FB+'firebase-app.js'),import(FB+'firebase-auth.js'),import(FB+'firebase-firestore.js')]);
+  const app=A.initializeApp(cfg);
+  const cred=await Au.signInAnonymously(Au.getAuth(app));
+  const f=Fs.initializeFirestore(app,{ignoreUndefinedProperties:true});
+  return{uid:cred.user.uid,db:makeDb(Fs,f)};
+}
+(async()=>{
+  showHome();
+  const home=m=>{if(!code)showHome(m)};
+  const fail=()=>home('オンラインに接続できませんでした。通信を確認して、開き直してね');
+  const t=setTimeout(fail,15000);
+  try{
+    const be=await connect();clearTimeout(t);
+    if(be.error)return home('オンライン機能が準備中です');
+    db=be.db;uid=be.uid;online=true;
+    const last=ls.get('fsRoom');
+    if(last){const g=await db.doc(`duet/${last}`).get().catch(()=>null);if(g?.exists&&Date.now()-(g.data().ts||0)<6*36e5){enter(last);return}}
+    home();
+  }catch(e){clearTimeout(t);fail()}
+})();
+}
+</script>
+</body></html>
