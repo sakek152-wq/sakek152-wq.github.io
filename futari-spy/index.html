@@ -108,6 +108,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
 .legend span{display:inline-flex;align-items:center;gap:5px}
 .legend i{width:12px;height:12px;border-radius:3px}
+.stuck{display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:#3a2a12;border:1px solid #a8812f;font-size:13px}
+.stuck b{color:#ffd27a}
+.stuck .btn{min-height:42px;font-size:14px}
 .tog{font-size:12px;color:var(--mute);text-decoration:underline;justify-self:start;min-height:30px}
 </style>
   <section class="dock" id="dock" aria-live="polite" hidden></section>
@@ -185,6 +188,7 @@ const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 let db=null,uid=null,code=null,G=null,gref=null,unG=null,unS=null,unR=null,seats=[],online=false;
+let resolvingAt=0,pendSeen={};
 let myKey=null,keyGid=-1,reveals={},revealed=-1,resolving=-1,remainSent='',showKey=true,busy=false,lastFx='',winSent=-1,passSent=-1,tokSel=9;
 const grid=$('#grid'),dock=$('#dock'),bar=$('#bar'),fx=$('#fx');
 
@@ -229,6 +233,12 @@ function renderBar(){
 function fxShow(html,col,ms){fx.innerHTML=`<div class="pane" style="--fc:${col||'var(--ink)'}">${html}</div>`;fx.hidden=false;clearTimeout(fx._t);fx._t=setTimeout(()=>{fx.hidden=true},ms||1600)}
 
 /* ---------- 操作台 ---------- */
+function stuckHTML(){
+  const p=G&&G.pend;if(!p||p.by!==uid||p.n!==G.seq){return ''}
+  const k=G.gid+':'+G.seq;if(!pendSeen[k])pendSeen[k]=Date.now();
+  if(Date.now()-pendSeen[k]<6000)return '';
+  return `<div class="stuck"><b>判定が返ってこない…</b><span>${nm(1-meIdx())}のスマホでこのページが開いたままか確認してね（閉じていたら開き直すと続きから進む）。</span><button class="btn" data-a="unpend">取り消して選び直す</button></div>`;
+}
 function renderDock(){
   if(!G||!G.words||G.phase==='lobby'){dock.hidden=true;return}
   dock.hidden=false;
@@ -245,10 +255,10 @@ function renderDock(){
   }else if(G.phase==='guess'){
     const c=G.clue||{};
     const ch=`<div class="clue"><small>${nm(G.giver)}のヒント</small><b>${esc(c.w)}</b><span>${c.n}枚</span></div>`;
-    if(m===G.giver)h=ch+`<p class="sub">${nm(1-m)}が選んでいます…（${G.guesses}枚正解）</p>`+legend;
-    else{h=ch+`<p class="sub">${G.pend?'答え合わせ中…':'ヒントに合うカードをタップ。正解なら続けて選べる'}</p>`;h+=`<button class="btn" data-a="stop" ${G.guesses<1||G.pend?'disabled':''}>ここでやめる（ターン終了）</button>`+legend}
+    if(m===G.giver)h=ch+`<p class="sub">${G.pend&&!myKey?'地図を読み込み中…（このまま待ってね）':`${nm(1-m)}が選んでいます…（${G.guesses}枚正解）`}</p>`+legend;
+    else{h=ch+`<p class="sub">${G.pend?'答え合わせ中…':'ヒントに合うカードをタップ。正解なら続けて選べる'}</p>`+stuckHTML();h+=`<button class="btn" data-a="stop" ${G.guesses<1||G.pend?'disabled':''}>ここでやめる（ターン終了）</button>`+legend}
   }else if(G.phase==='sudden'){
-    h=head('サドンデス！',`ヒントなし。${nm(1-m)}の正解だと思う言葉を選ぶ。ひとつでも外したら負け`)+legend;
+    h=head('サドンデス！',`ヒントなし。${nm(1-m)}の正解だと思う言葉を選ぶ。ひとつでも外したら負け`)+stuckHTML()+legend;
   }else if(G.phase==='over'){
     const r=G.result||{};
     h=head(r.win?'クリア！':'失敗…',esc(r.why||''));
@@ -263,13 +273,14 @@ dock.addEventListener('click',e=>{
   const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;
   const a=b.dataset.a;
   if(a==='clue')sendClue();else if(a==='stop')pick(-1);
+  else if(a==='unpend'){if(G.pend&&G.pend.by===uid&&G.pend.n===G.seq)gref.update({pend:null}).catch(()=>{})}
   else if(a==='tog'){showKey=!showKey;renderGrid();renderDock()}
   else if(a==='ans')showAnswer();else if(a==='again')again();else if(a==='leave')leave();
 });
 dock.addEventListener('keydown',e=>{if(e.target.id==='cw'&&e.key==='Enter')sendClue()});
 
 /* ---------- 行動 ---------- */
-async function save(s){s.ts=Date.now();try{await gref.set(s)}catch(e){flash('保存できませんでした。通信を確認してね')}}
+async function save(s){s.ts=Date.now();try{await gref.set(s);return true}catch(e){flash('保存できませんでした。通信を確認してね');return false}}
 function flash(t){const e=dock.querySelector('[data-err]')||$('#err');if(e){e.textContent=t;e.style.color='#ff9d80'}}
 async function sendClue(){
   if(busy||G.phase!=='clue'||meIdx()!==G.giver)return;
@@ -299,9 +310,10 @@ function endTurn(s){
 }
 function lose(s,why,i){s.phase='over';s.result={win:false,why,i}}
 async function resolve(){
-  const p=G.pend,m=meIdx();if(!p||!myKey||resolving===G.seq)return;
+  const p=G.pend,m=meIdx();if(!p||!myKey)return;
+  if(resolving===G.seq&&Date.now()-resolvingAt<6000)return;
   const byIdx=G.players.findIndex(x=>x.uid===p.by);if(byIdx<0||byIdx===m)return;
-  resolving=G.seq;
+  resolving=G.seq;resolvingAt=Date.now();
   const s=clone(G);s.pend=null;s.seq++;
   const h=s.hist[s.hist.length-1];
   if(p.i<0){if(h)h.r.push({i:-1,k:'s'});endTurn(s)}
@@ -319,7 +331,7 @@ async function resolve(){
   }
   s.remain={...(s.remain||{}),[uid]:myRemain(s)};
   winCheck(s);
-  await save(s);
+  if(!await save(s))resolving=-1;
 }
 function winCheck(s){
   if(s.phase==='over')return;
@@ -391,10 +403,11 @@ function applyState(ng){
 }
 async function loadKey(){
   const g=G.gid;keyGid=g;myKey=null;
-  for(let t=0;t<8&&!myKey;t++){
+  for(let t=0;t<120&&!myKey&&G&&G.gid===g;t++){
     try{const d=await db.doc(`duet/${code}/keys/${uid}_${g}`).get();if(d.exists)myKey=d.data().key}catch(e){}
-    if(!myKey)await sleep(700);
+    if(!myKey)await sleep(t<8?700:2000);
   }
+  if(!myKey&&G&&G.gid===g)keyGid=-1;
   if(G&&G.gid===g){renderGrid();renderDock();drive()}
 }
 function enter(c){
@@ -499,7 +512,8 @@ function showRoom(){
 }
 $('#helpBtn').onclick=()=>{$('#help').hidden=false};
 $('#helpClose').onclick=()=>{$('#help').hidden=true};
-setInterval(()=>{if(G&&G.pend&&G.pend.n===G.seq)drive()},1500);
+setInterval(()=>{if(!G||!G.words)return;if(G.gid!==keyGid&&meIdx()>=0)loadKey();if(G.pend&&G.pend.n===G.seq){drive();renderDock()}},1500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&G&&G.words){renderGrid();renderDock();drive()}});
 
 /* ---------- Firebase 接続 ---------- */
 const FB='https://www.gstatic.com/firebasejs/10.12.2/';
