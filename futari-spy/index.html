@@ -2,9 +2,9 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ふたりスパイ</title>
-<meta name="description" content="ふたりで協力するワード推理ゲーム。ひと言のヒントで、相手に15人の仲間を見つけてもらおう。">
+<meta name="description" content="ふたりで協力するワード推理ゲーム。ひと言のヒントで、相手に15枚の正解を見つけてもらおう。">
 <meta property="og:title" content="ふたりスパイ">
-<meta property="og:description" content="ひと言のヒントで仲間を探す、ふたり協力の言葉あてゲーム。">
+<meta property="og:description" content="ひと言のヒントで正解を探す、ふたり協力の言葉あてゲーム。">
 <meta name="theme-color" content="#17151f">
 <script src="../firebase-config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,7 +13,7 @@
 /* VOICE: 夜の街で落ち合うふたりの密偵。静かで、でも緊張感のある協力戦
    IDEA: 机に並んだ紙の名札カードと、自分だけが見られる秘密の地図
    PICTURE: 5×5の紙カードの盤そのもの。自分の秘密は色の縁取りで重ねる
-   COLOUR and TYPE: 墨色の夜 / 紙のベージュ / 仲間の緑 / 危険の赤。Dela Gothic One + M PLUS Rounded 1c
+   COLOUR and TYPE: 墨色の夜 / 紙のベージュ / 正解の緑 / アウトの赤。Dela Gothic One + M PLUS Rounded 1c
    LAYOUT: 1画面固定。上に状況バー、中央にカード盤、下に操作台 */
 :root{color-scheme:dark;--bg:#17151f;--card:#24212f;--line:#3a3549;--ink:#f3efe6;--mute:#a9a3b8;--paper:#efe7d6;--paper2:#d8ccb4;--g:#34b37a;--g2:#1f7d52;--a:#e5484d;--p0:#ff7a59;--p1:#5ab0ff}
 *{box-sizing:border-box;min-width:0}
@@ -59,8 +59,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .w.can:hover{transform:translateY(-2px)}
 .w.can{box-shadow:0 3px 0 var(--paper2),0 0 0 2px #fff6}
 .w.dim{opacity:.55}
-.w.kg{box-shadow:inset 0 0 0 3px var(--g),0 3px 0 var(--paper2)}
-.w.kg::before{content:"";position:absolute;top:4px;left:4px;width:9px;height:9px;border-radius:50%;background:var(--g)}
+.w.kg{background:#c6efd6;color:#0b3d22;box-shadow:inset 0 0 0 3px var(--g),0 3px 0 #8fcfa9}
+.w.kg::before{content:"";position:absolute;top:4px;left:4px;width:10px;height:10px;border-radius:50%;background:var(--g)}
 .w.ka{background:repeating-linear-gradient(135deg,#43181c 0 7px,#2c0f12 7px 14px);color:#ffe3e3;box-shadow:inset 0 0 0 3px var(--a),0 3px 0 #120708}
 .w.ka::before{content:"✕";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--a);color:#fff;font-size:10px;line-height:16px;text-align:center;font-weight:800}
 .w.ka.dim{opacity:.8}
@@ -93,9 +93,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .hd{font:400 20px/1.25 "Dela Gothic One",sans-serif}
 .sub{margin:0;font-size:13px;color:var(--mute)}
 .sub:empty{display:none}
-.clue{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.clue b{font:400 26px "Dela Gothic One",sans-serif}
-.clue span{font:400 20px "Dela Gothic One",sans-serif;color:var(--p1)}
+.clue{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;background:var(--paper);color:#2a2420;border-radius:16px;padding:8px 14px 10px;box-shadow:0 4px 0 var(--paper2)}
+.clue small{grid-column:1/-1;font-size:12px;font-weight:800;color:#7a6f5c}
+.clue b{font:400 clamp(28px,8vw,40px)/1.1 "Dela Gothic One",sans-serif;overflow-wrap:anywhere}
+.clue span{font:400 22px "Dela Gothic One",sans-serif;background:var(--p1);color:#04192b;border-radius:999px;padding:4px 14px;white-space:nowrap}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px}
 .cin{display:grid;grid-template-columns:minmax(0,1fr) 76px auto;gap:8px}
 .inp,.sel{min-height:50px;border-radius:12px;border:2px solid var(--line);background:#0f0d15;padding:0 12px;font-size:17px}
@@ -133,12 +134,21 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .seg .btn[aria-pressed=true]{background:var(--paper);color:#2a2420;box-shadow:0 4px 0 var(--paper2)}
 .rules{margin:0;padding-left:1.2em;color:var(--mute);font-size:14px;display:grid;gap:6px}.rules b{color:var(--ink)}
 .agrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-.agrid .w{min-height:46px;font-size:12px;animation:none}
+.agrid .w{min-height:46px;font-size:12px;animation:none;box-shadow:none}
+.agrid .w.ag{background:var(--g);color:#fff}
+.agrid .w.aa{background:var(--a);color:#fff}
+.agrid .w.an{background:var(--paper);color:#2a2420;opacity:.55}
+.agrid .w.f::after{content:"✓";position:absolute;top:1px;right:4px;font-size:12px;font-weight:800}
+.alg{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:800}
+.alg span{padding:3px 10px;border-radius:999px}
+.alg .ag{background:var(--g);color:#fff}.alg .aa{background:var(--a);color:#fff}.alg .an{background:var(--paper);color:#2a2420;opacity:.7}.alg .fx2{background:#0004}
+.home{justify-self:start;color:var(--mute);font-size:14px;font-weight:800;text-decoration:none;padding:6px 0}
+.home:hover{color:var(--ink)}
 .hl{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}
 .hl li{padding:8px 10px;border-radius:12px;background:#0003;border-left:4px solid var(--c)}
 .hl .r{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .hl .r span{font-size:12px;padding:2px 8px;border-radius:999px;background:#0005}
-.hl .r .g{background:var(--g);color:#05210f}.hl .r .a{background:var(--a);color:#fff}.hl .r .n{background:var(--paper2);color:#2a2420}.hl .r .s{background:none;color:var(--mute)}
+.hl .r .g{background:var(--g);color:#05210f}.hl .r .g::after{content:" 正解"}.hl .r .a{background:var(--a);color:#fff}.hl .r .a::after{content:" アウト"}.hl .r .n{background:var(--paper2);color:#2a2420}.hl .r .n::after{content:" ハズレ"}.hl .r .s{background:none;color:var(--mute)}
 </style>
 <div class="ov" id="lobby"><div class="card" id="lobbyCard"><h2>ふたりスパイ</h2><p>読み込み中…</p></div></div>
 <div class="ov" id="ansOv" hidden><div class="card wide" id="ansCard"></div></div>
@@ -150,14 +160,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <div class="ov" id="help" hidden><div class="card">
   <h2>ルール</h2>
   <ol class="rules">
-    <li>ふたりで協力するゲーム。25枚の言葉のうち、<b>仲間（緑）15人</b>をぜんぶ見つけたら勝ち。</li>
-    <li>それぞれ自分だけの<b>秘密の地図</b>を持っている。自分の地図の<b>緑の縁</b>は、相手に当ててほしい言葉。<b>赤いしま模様（✕）</b>は相手に絶対選ばせちゃいけない暗殺者。</li>
-    <li>ヒント番の人は<b>ひと言＋数字</b>でヒントを出す（例：「くだもの 2」）。盤にある言葉そのものは使えない。</li>
-    <li>相手はカードを選ぶ。ヒントを出した人の地図で<b>緑</b>なら正解で、続けて選べる。<b>一般人</b>ならそのターン終わり。<b>暗殺者</b>なら即負け。</li>
-    <li>1回ヒントを出すごとにターンを1つ使う。ヒント番は交代していく（自分の緑を全部見つけてもらった人は、もうヒントを出さない）。</li>
-    <li>ターンを使い切ったら<b>サドンデス</b>。ヒントなしで、相手の緑だと思う言葉を選ぶ。ひとつでも外したら負け。</li>
+    <li>ふたりで協力するゲーム。25枚の言葉のうち、<b>正解（緑）15枚</b>をぜんぶ見つけたら勝ち。</li>
+    <li>それぞれ自分だけの<b>秘密の地図</b>を持っている。自分の地図で<b>緑のマス</b>が、相手に当ててほしい「正解」。<b>赤いしま模様（✕）</b>は相手に絶対選ばせちゃいけない「アウト」。</li>
+    <li>ヒント番の人は<b>ひと言＋枚数</b>でヒントを出す（例：「くだもの 2枚」）。盤にある言葉そのものは使えない。</li>
+    <li>相手はカードを選ぶ。ヒントを出した人の地図で<b>正解</b>なら続けて選べる。<b>ハズレ</b>ならそのターン終わり。<b>アウト</b>なら即負け。</li>
+    <li>1回ヒントを出すごとにターンを1つ使う。ヒント番は交代していく（自分の正解を全部見つけてもらった人は、もうヒントを出さない）。</li>
+    <li>ターンを使い切ったら<b>サドンデス</b>。ヒントなしで、相手の正解だと思う言葉を選ぶ。ひとつでも外したら負け。</li>
   </ol>
-  <p>ふたりの地図は、緑3枚が共通。自分の✕3枚は、相手の地図では「緑・一般人・✕」のどれかになっている。</p>
+  <p>ふたりの地図は、正解3枚が共通。自分の✕3枚は、相手の地図では「正解・ハズレ・アウト」のどれかになっている。</p>
   <button class="btn go" id="helpClose">閉じる</button>
 </div></div>
 
@@ -204,7 +214,7 @@ function renderGrid(){
     const can=canPick(i);if(can)c.push('can');
     if(G.pend&&G.pend.i===i)c.push('pend');
     if((G.phase==='guess'||G.phase==='sudden')&&!can&&!G.found[i]&&meIdx()>=0&&!(G.pend&&G.pend.i===i)&&(G.phase==='sudden'||meIdx()!==G.giver))c.push('dim');
-    const mk=(G.bys[i]||'').split('').map(o=>`<i style="--c:${COLORS[o]}" title="${nm(+o)}の地図では一般人"></i>`).join('');
+    const mk=(G.bys[i]||'').split('').map(o=>`<i style="--c:${COLORS[o]}" title="${nm(+o)}の地図ではハズレ"></i>`).join('');
     return `<button class="${c.join(' ')}" data-i="${i}" ${can?'':'disabled'}>${esc(w)}${mk?`<span class="marks">${mk}</span>`:''}</button>`}).join('');
 }
 grid.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b&&!b.disabled)pick(+b.dataset.i)});
@@ -214,7 +224,7 @@ function renderBar(){
   bar.hidden=false;
   const toks=Array.from({length:G.maxTok},(_,k)=>`<i class="${k<G.maxTok-G.tokens?'u':''}"></i>`).join('');
   const turn=G.phase==='sudden'?'サドンデス':G.phase==='over'?'おしまい':`<span class="who" style="--c:${COLORS[G.giver]}"><i></i>${nm(G.giver)}のヒント</span>`;
-  bar.innerHTML=`<span>残り</span><span class="toks">${toks}</span>${turn}<span class="found">仲間<b>${foundN(G)}</b>/15</span>`;
+  bar.innerHTML=`<span>残り</span><span class="toks">${toks}</span>${turn}<span class="found">正解<b>${foundN(G)}</b>/15</span>`;
 }
 function fxShow(html,col,ms){fx.innerHTML=`<div class="pane" style="--fc:${col||'var(--ink)'}">${html}</div>`;fx.hidden=false;clearTimeout(fx._t);fx._t=setTimeout(()=>{fx.hidden=true},ms||1600)}
 
@@ -223,25 +233,25 @@ function renderDock(){
   if(!G||!G.words||G.phase==='lobby'){dock.hidden=true;return}
   dock.hidden=false;
   const m=meIdx(),head=(t,s)=>`<div class="hd">${t}</div>${s?`<p class="sub">${s}</p>`:''}`;
-  const legend=myKey?`<div class="legend"><span><i style="background:var(--g)"></i>あなたの地図の緑（相手に当ててほしい）</span><span><i style="background:#43181c;box-shadow:inset 0 0 0 2px var(--a)"></i>暗殺者（相手に選ばせたら即負け）</span></div><button class="tog" data-a="tog">${showKey?'自分の地図を隠す':'自分の地図を表示'}</button>`:'';
+  const legend=myKey?`<div class="legend"><span><i style="background:#c6efd6;box-shadow:inset 0 0 0 2px var(--g)"></i>正解（相手に当ててほしい）</span><span><i style="background:#43181c;box-shadow:inset 0 0 0 2px var(--a)"></i>アウト（選ばれたら即負け）</span></div><button class="tog" data-a="tog">${showKey?'自分の地図を隠す':'自分の地図を表示'}</button>`:'';
   let h='';
   if(m<0){h=head('観戦中','このゲームはふたり用です')}
   else if(G.phase==='clue'){
     if(m===G.giver){
       const r=myRemain(G);
-      h=head('ヒントを出す',`あなたの緑はあと${r??'?'}枚。ひと言と、当てはまる枚数を送ってね`);
+      h=head('ヒントを出す',`あなたの正解はあと${r??'?'}枚。ひと言と、当てはまる枚数を送ってね`);
       h+=`<div class="cin"><input class="inp" id="cw" maxlength="12" placeholder="ひと言" autocomplete="off"><select class="sel" id="cn">${[1,2,3,4,5,6,7,8,9,0].map(n=>`<option value="${n}">${n}</option>`).join('')}</select><button class="btn hot" data-a="clue">送る</button></div><p class="sub" data-err></p>`+legend;
     }else h=head(`${nm(G.giver)}がヒントを考え中…`,'あなたは当てる番。待っててね')+legend;
   }else if(G.phase==='guess'){
     const c=G.clue||{};
-    const ch=`<div class="clue"><b>「${esc(c.w)}」</b><span>${c.n}</span></div>`;
+    const ch=`<div class="clue"><small>${nm(G.giver)}のヒント</small><b>${esc(c.w)}</b><span>${c.n}枚</span></div>`;
     if(m===G.giver)h=ch+`<p class="sub">${nm(1-m)}が選んでいます…（${G.guesses}枚正解）</p>`+legend;
     else{h=ch+`<p class="sub">${G.pend?'答え合わせ中…':'ヒントに合うカードをタップ。正解なら続けて選べる'}</p>`;h+=`<button class="btn" data-a="stop" ${G.guesses<1||G.pend?'disabled':''}>ここでやめる（ターン終了）</button>`+legend}
   }else if(G.phase==='sudden'){
-    h=head('サドンデス！',`ヒントなし。${nm(1-m)}の緑だと思う言葉を選ぶ。ひとつでも外したら負け`)+legend;
+    h=head('サドンデス！',`ヒントなし。${nm(1-m)}の正解だと思う言葉を選ぶ。ひとつでも外したら負け`)+legend;
   }else if(G.phase==='over'){
     const r=G.result||{};
-    h=head(r.win?'ミッション成功！':'ミッション失敗…',esc(r.why||''));
+    h=head(r.win?'クリア！':'失敗…',esc(r.why||''));
     h+=`<div class="row"><button class="btn go" data-a="ans">答え合わせ</button>${G.host===uid?'<button class="btn hot" data-a="again">もう一度</button>':''}<button class="btn" data-a="leave">部屋を出る</button></div>`;
     if(G.host!==uid)h+='<p class="sub">次のゲームはホストが始めます</p>';
   }
@@ -299,12 +309,12 @@ async function resolve(){
     const k=myKey[p.i];
     if(s.phase==='sudden'){
       s.hist.push({g:-1,w:'サドンデス',n:'',r:[{i:p.i,k}]});
-      if(k==='g')s.found[p.i]=true;else lose(s,k==='a'?`サドンデスで暗殺者「${G.words[p.i]}」を選んでしまった`:`サドンデスで「${G.words[p.i]}」を外した`,p.i);
+      if(k==='g')s.found[p.i]=true;else lose(s,k==='a'?`サドンデスでアウトの「${G.words[p.i]}」を選んでしまった`:`サドンデスで「${G.words[p.i]}」を外した`,p.i);
     }else if(s.phase==='guess'&&m===s.giver){
       h.r.push({i:p.i,k});
       if(k==='g'){s.found[p.i]=true;s.guesses++;if(myRemain(s)===0){h.r.push({i:-2,k:'c'});endTurn(s)}}
       else if(k==='n'){s.bys[p.i]=(s.bys[p.i]||'')+String(m);endTurn(s)}
-      else lose(s,`暗殺者「${G.words[p.i]}」に当たってしまった`,p.i);
+      else lose(s,`アウトの「${G.words[p.i]}」を選んでしまった`,p.i);
     }else return;
   }
   s.remain={...(s.remain||{}),[uid]:myRemain(s)};
@@ -314,7 +324,7 @@ async function resolve(){
 function winCheck(s){
   if(s.phase==='over')return;
   const rm=s.remain||{};
-  if(foundN(s)>=15||s.players.every(p=>rm[p.uid]===0)){s.phase='over';s.result={win:true,why:`${s.maxTok-s.tokens}ターンで15人そろった`}}
+  if(foundN(s)>=15||s.players.every(p=>rm[p.uid]===0)){s.phase='over';s.result={win:true,why:`${s.maxTok-s.tokens}ターンで正解15枚がそろった`}}
 }
 async function drive(){
   const m=meIdx();if(!G||m<0||!myKey||!G.words)return;
@@ -334,16 +344,16 @@ function syncFx(prev){
   const k=G.seq+':'+G.phase;if(k===lastFx)return;lastFx=k;
   const h=G.hist[G.hist.length-1],last=h&&h.r[h.r.length-1];
   if(G.phase==='over'){
-    if(G.result?.win)fxShow('<div class="big">ミッション成功！</div><div class="sm">15人の仲間がそろった</div>','var(--g)',2600);
-    else fxShow(`<div class="big">${G.result?.i!=null&&last&&last.k==='a'?'暗殺者！':'失敗…'}</div><div class="sm">${esc(G.result?.why||'')}</div>`,'var(--a)',2600);
+    if(G.result?.win)fxShow('<div class="big">クリア！</div><div class="sm">正解15枚がそろった</div>','var(--g)',2600);
+    else fxShow(`<div class="big">${G.result?.i!=null&&last&&last.k==='a'?'アウト！':'失敗…'}</div><div class="sm">${esc(G.result?.why||'')}</div>`,'var(--a)',2600);
     return;
   }
   if(prev.seq===G.seq)return;
   if(!last)return;
-  if(last.k==='g')fxShow(`<div class="big">正解！</div><div class="sm">「${esc(G.words[last.i])}」は仲間</div>`,'var(--g)',1100);
-  else if(last.k==='n')fxShow(`<div class="big">一般人…</div><div class="sm">「${esc(G.words[last.i])}」はハズレ。ターン終了</div>`,'var(--paper)',1500);
+  if(last.k==='g')fxShow(`<div class="big">正解！</div><div class="sm">「${esc(G.words[last.i])}」は正解</div>`,'var(--g)',1100);
+  else if(last.k==='n')fxShow(`<div class="big">ハズレ…</div><div class="sm">「${esc(G.words[last.i])}」はハズレ。ターン終了</div>`,'var(--paper)',1500);
   else if(last.k==='s')fxShow('<div class="big">ターン終了</div>','var(--paper)',1000);
-  else if(last.k==='c')fxShow(`<div class="big">コンプリート！</div><div class="sm">${nm(h.g)}の緑をぜんぶ見つけた</div>`,'var(--g)',1600);
+  else if(last.k==='c')fxShow(`<div class="big">コンプリート！</div><div class="sm">${nm(h.g)}の正解をぜんぶ見つけた</div>`,'var(--g)',1600);
   if(G.phase==='sudden'&&prev.phase!=='sudden')setTimeout(()=>fxShow('<div class="big">サドンデス！</div><div class="sm">ヒントなし・外したら負け</div>','var(--a)',2200),1200);
   if(G.phase==='clue'&&prev.phase!=='clue'&&G.giver!==prev.giver&&meIdx()===G.giver)setTimeout(()=>fxShow('<div class="big">あなたのヒント番</div>','var(--p0)',1300),1100);
 }
@@ -355,14 +365,18 @@ async function publishKey(){
 }
 function showAnswer(){
   const ov=$('#ansOv'),c=$('#ansCard');if(!G)return;
-  const keys=G.players.map((p,i)=>{const r=reveals[p.uid];return p.uid===uid?myKey:(r&&r.g===G.gid?r.key:null)});
-  const col=k=>k==='g'?'var(--g)':k==='a'?'var(--a)':'var(--paper2)';
-  const cells=G.words.map((w,i)=>`<div class="w${G.found[i]?' got':''}">${esc(w)}<span class="ans">${keys.map(k=>`<i style="--c:${k?col(k[i]):'#0003'}"></i>`).join('')}</span></div>`).join('');
+  const m=meIdx(),o=m<0?0:1-m,p=G.players[o],rv=reveals[p.uid];
+  const key=p.uid===uid?myKey:(rv&&rv.g===G.gid?rv.key:null);
+  const cls={g:'ag',a:'aa',n:'an'};
+  const cells=G.words.map((w,i)=>`<div class="w ${key?cls[key[i]]:'an'}${G.found[i]?' f':''}">${esc(w)}</div>`).join('');
   const hist=(G.hist||[]).map(h=>{const gc=h.g<0?'var(--a)':COLORS[h.g];
-    const rs=h.r.map(x=>x.i===-2?'<span class="s">緑をぜんぶ発見</span>':x.i<0?'<span class="s">やめた</span>':`<span class="${x.k}">${esc(G.words[x.i])}</span>`).join('');
-    return `<li style="--c:${gc}"><b>${h.g<0?'サドンデス':nm(h.g)+'のヒント'}</b>　${h.g<0?'':`「${esc(h.w)}」${h.n}`}<div class="r">${rs||'<span class="s">—</span>'}</div></li>`}).join('');
-  const miss=keys.some(k=>!k);
-  c.innerHTML=`<h2>答え合わせ</h2><p>下の帯：左が${nm(0)}、右が${nm(1)}の地図（緑＝仲間・赤＝暗殺者・ベージュ＝一般人）${miss?'。相手の地図はまだ届いていません':''}</p><div class="agrid">${cells}</div><h2 style="font-size:20px">ヒントの記録</h2><ol class="hl">${hist||'<li>まだありません</li>'}</ol><button class="btn go" id="ansClose">閉じる</button>`;
+    const rs=h.r.map(x=>x.i===-2?'<span class="s">正解をぜんぶ発見</span>':x.i<0?'<span class="s">やめた</span>':`<span class="${x.k}">${esc(G.words[x.i])}</span>`).join('');
+    return `<li style="--c:${gc}"><b>${h.g<0?'サドンデス':nm(h.g)+'のヒント'}</b>　${h.g<0?'':`「${esc(h.w)}」${h.n}枚`}<div class="r">${rs||'<span class="s">—</span>'}</div></li>`}).join('');
+  const who=m<0?nm(o):`相手（${nm(o)}）`;
+  c.innerHTML=`<h2>答え合わせ</h2><p>${who}の地図。${m<0?'':'あなたが当てる側だった答えです。'}</p>
+  <div class="alg"><span class="ag">正解</span><span class="an">ハズレ</span><span class="aa">アウト</span><span class="fx2">✓ 見つけた</span></div>
+  ${key?`<div class="agrid">${cells}</div>`:'<p>相手の地図がまだ届いていません。少し待ってからもう一度開いてね</p>'}
+  <h2 style="font-size:20px">ヒントの記録</h2><ol class="hl">${hist||'<li>まだありません</li>'}</ol><button class="btn go" id="ansClose">閉じる</button>`;
   $('#ansClose').onclick=()=>{ov.hidden=true};ov.hidden=false;
 }
 
@@ -443,7 +457,8 @@ const card=$('#lobbyCard');
 function showHome(msg){
   $('#lobby').hidden=false;
   const keep=$('#nm')?.value,off=online?'':'disabled';
-  card.innerHTML=`<h2>ふたりスパイ</h2><p>ふたりで協力する言葉あてゲーム。ひと言のヒントで、相手に15人の仲間を見つけてもらおう。</p>
+  card.innerHTML=`<h2>ふたりスパイ</h2><p>ふたりで協力する言葉あてゲーム。ひと言のヒントで、相手に15枚の正解を見つけてもらおう。</p>
+  <a class="home" href="../">← ゲーム一覧へ</a>
   <label class="field">ニックネーム<input class="inp" id="nm" maxlength="8" autocomplete="nickname"></label>
   <button class="btn hot" id="mk" ${off}>部屋をつくる</button>
   <div class="or">友だちの部屋に入る</div>
