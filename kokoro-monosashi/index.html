@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>こころものさし</title>
+<meta name="description" content="1〜100の秘密の数字を、お題に沿ったたとえで伝え合って小さい順に並べる協力ゲーム。">
+<meta property="og:title" content="こころものさし">
+<meta property="og:description" content="数字は言えない。たとえで伝えて、みんなで小さい順に並べよう。">
+<meta name="theme-color" content="#fbf3e4">
+<script src="../firebase-config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 友だちと価値観を見せ合う、あったかい会話ゲーム
+   IDEA: 一本の糸（ものさし）に、みんなの数字カードを小さい順に通していく
+   PICTURE: 横に伸びる赤い糸のものさし。出したカードが糸に並び、まだのカードは手札として下に待つ
+   COLOUR and TYPE: 生成りの紙 / 墨の文字 / 赤い糸。Dela Gothic One + M PLUS Rounded 1c
+   LAYOUT: 1画面固定。上にお題とライフ、真ん中に糸と場、下に自分の手札 */
+:root{color-scheme:light;--bg:#fbf3e4;--paper:#fffaf0;--card:#f3e7d1;--line:#e2d3b6;--ink:#2b2420;--mute:#7c6f62;--red:#d9453b;--red2:#a22d25;--ok:#2f9e6a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.disp,h2{font-family:"Dela Gothic One",system-ui,sans-serif;font-weight:400;line-height:1.05;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.app{height:100dvh;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:8px;padding:max(env(safe-area-inset-top),8px) max(env(safe-area-inset-right),10px) max(env(safe-area-inset-bottom),10px) max(env(safe-area-inset-left),10px);max-width:760px;margin:0 auto}
+.top{display:flex;align-items:center;gap:8px}
+.back{color:var(--mute);text-decoration:none;font-size:20px;font-weight:800;width:32px;min-height:38px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.brand{font-size:20px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border-radius:999px;background:var(--card);font-size:13px;font-weight:800}
+.pill[hidden]{display:none}.pill b{font-family:"Dela Gothic One",sans-serif;font-weight:400;letter-spacing:.08em;font-size:15px}
+.icon{flex:none;width:38px;height:38px;border-radius:50%;background:var(--card);font-weight:800;font-size:17px}
+.bar{display:flex;align-items:center;gap:10px;white-space:nowrap;font-size:13px;font-weight:800;color:var(--mute)}
+.bar[hidden]{display:none}
+.lv b{font:400 16px "Dela Gothic One",sans-serif;color:var(--ink)}
+.hearts{display:flex;gap:3px;margin-left:auto}
+.hearts i{font-style:normal;font-size:20px;line-height:1;color:var(--red)}
+.hearts i.lost{color:#0002}
+.hearts i.break{animation:brk .8s ease}
+@keyframes brk{20%{transform:scale(1.6) rotate(-15deg)}60%{transform:scale(.6) rotate(15deg)}}
+.theme{background:var(--paper);border-radius:16px;padding:10px 14px;box-shadow:0 2px 0 var(--line);display:grid;gap:4px}
+.theme[hidden]{display:none}
+.theme .t{font:400 clamp(18px,5vw,24px)/1.2 "Dela Gothic One",sans-serif}
+.scale{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:var(--mute)}
+.scale .ln{flex:1;height:3px;border-radius:3px;background:linear-gradient(90deg,#d9453b33,var(--red))}
+.reroll{font-size:12px;color:var(--mute);text-decoration:underline;justify-self:start}
+</style>
+<div class="app">
+  <header class="top">
+    <a class="back" href="../" aria-label="ゲーム一覧に戻る" title="ゲーム一覧">←</a>
+    <div class="brand disp">こころものさし</div>
+    <span class="pill" id="roomPill" hidden>合言葉 <b id="roomCode"></b></span>
+    <button class="icon" id="helpBtn" aria-label="ルールを見る">?</button>
+  </header>
+  <div class="bar" id="bar" hidden></div>
+  <div class="theme" id="theme" hidden></div>
+
+<style>
+.field2{position:relative;min-height:0;overflow:auto;display:grid;align-content:start;gap:12px;padding:2px}
+.lbl{font-size:12px;font-weight:800;color:var(--mute);margin:0}
+.thread{position:relative;display:flex;gap:8px;overflow-x:auto;padding:12px 4px 10px;scroll-snap-type:x proximity;min-height:118px;align-items:flex-start}
+.thread::before{content:"";position:absolute;left:0;right:0;top:44px;height:3px;background:var(--red);border-radius:3px;opacity:.75}
+.thread .empty{color:var(--mute);font-size:13px;align-self:center;padding-left:8px;position:relative;background:var(--bg)}
+.pc{position:relative;flex:none;width:86px;scroll-snap-align:center;display:grid;justify-items:center;gap:4px;animation:slide .45s cubic-bezier(.3,1.4,.5,1)}
+@keyframes slide{from{transform:translateY(40px) scale(.7);opacity:0}}
+.pc .n{width:62px;height:62px;border-radius:14px;display:grid;place-items:center;background:var(--paper);box-shadow:0 0 0 3px var(--c),0 4px 0 var(--line);font:400 26px "Dela Gothic One",sans-serif}
+.pc .h{font-size:12px;font-weight:800;text-align:center;line-height:1.25;max-width:86px;overflow-wrap:anywhere}
+.pc .o{font-size:11px;color:var(--mute)}
+.pc.miss .n{background:#fde3df;color:var(--red2);box-shadow:0 0 0 3px var(--red),0 4px 0 var(--line);animation:shake .5s}
+.pc.miss::after{content:"ミス";position:absolute;top:-8px;right:4px;background:var(--red);color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px}
+.pc.rev .n{opacity:.6;box-shadow:0 0 0 3px #0002}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}}
+.wait{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.wc{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 10px;padding:8px 10px;border-radius:14px;background:var(--paper);box-shadow:0 2px 0 var(--line);border-left:5px solid var(--c)}
+.wc .back2{grid-row:span 2;width:30px;height:38px;border-radius:7px;background:repeating-linear-gradient(45deg,var(--c) 0 4px,#fff6 4px 8px);opacity:.85}
+.wc .h{font-weight:800;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.wc .h.none{color:var(--mute);font-weight:500;font-size:13px}
+.wc .o{font-size:11px;color:var(--mute)}
+.wc.pend{animation:think .7s ease-in-out infinite alternate}
+@keyframes think{to{transform:scale(.96);opacity:.6}}
+.fx{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:15}
+.fx[hidden]{display:none}
+.fx .pane{display:grid;justify-items:center;gap:6px;padding:16px 24px;border-radius:24px;background:#2b2420f0;color:#fff;box-shadow:0 18px 50px #0006;animation:pop .35s cubic-bezier(.3,1.6,.5,1);max-width:86%;text-align:center}
+@keyframes pop{from{transform:scale(.3)}}
+.fx .big{font:400 clamp(30px,9vw,52px)/1.05 "Dela Gothic One",sans-serif;color:var(--fc,#fff)}
+.fx .sm{font-size:13px;font-weight:800;opacity:.85}
+</style>
+  <div class="field2" id="field">
+    <p class="lbl">糸（小さい順に出したカード）</p>
+    <div class="thread" id="thread"></div>
+    <p class="lbl">まだ出ていないカード</p>
+    <div class="wait" id="wait"></div>
+  </div>
+
+<style>
+.dock{display:grid;gap:8px;background:var(--paper);border-radius:18px;padding:12px;box-shadow:0 -2px 0 var(--line)}
+.dock[hidden]{display:none}
+.hd{font:400 19px/1.25 "Dela Gothic One",sans-serif}
+.sub{margin:0;font-size:13px;color:var(--mute)}
+.sub:empty{display:none}
+.hand{display:grid;gap:8px}
+.mc{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:8px;align-items:center}
+.mc .num{height:54px;border-radius:12px;display:grid;place-items:center;background:var(--ink);color:#fff;font:400 26px "Dela Gothic One",sans-serif;box-shadow:0 3px 0 #0004}
+.inp{min-height:50px;width:100%;border-radius:12px;border:2px solid var(--line);background:#fff;padding:0 12px;font-size:16px}
+.btn{position:relative;min-height:50px;border-radius:14px;background:var(--card);font-weight:800;font-size:16px;padding:0 16px;box-shadow:0 4px 0 var(--line);transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.hot{background:var(--red);color:#fff;box-shadow:0 4px 0 var(--red2)}
+.btn.go{background:var(--ok);color:#fff;box-shadow:0 4px 0 #1f6e49}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.saved{font-size:11px;color:var(--ok);font-weight:800}
+</style>
+  <section class="dock" id="dock" aria-live="polite" hidden></section>
+</div>
+<div class="fx" id="fx" hidden></div>
+
+<style>
+.ov{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:14px;background:#2b2420cc}
+.ov[hidden]{display:none}
+.card{width:min(440px,100%);max-height:100%;overflow:auto;background:var(--paper);border-radius:22px;padding:20px;display:grid;gap:12px;box-shadow:0 20px 60px #0006}
+.card.wide{width:min(620px,100%)}
+.card h2{font-size:28px}
+.card p{margin:0;color:var(--mute);font-size:14px}
+.field{display:grid;gap:4px;font-size:13px;font-weight:800;color:var(--mute)}
+.code-inp{text-transform:uppercase;letter-spacing:.3em;font-family:"Dela Gothic One",sans-serif;text-align:center}
+.join{display:grid;grid-template-columns:1fr auto;gap:8px}
+.or{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:12px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.err{color:var(--red);font-size:13px;min-height:1em;margin:0}
+.bigcode{font:400 50px/1 "Dela Gothic One",sans-serif;letter-spacing:.12em;text-align:center;background:var(--card);border-radius:16px;padding:14px}
+.seats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.seats li{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--card);font-weight:800;font-size:14px}
+.seats li i{flex:none;width:14px;height:14px;border-radius:50%;background:var(--c)}
+.rules{margin:0;padding-left:1.2em;color:var(--mute);font-size:14px;display:grid;gap:6px}.rules b{color:var(--ink)}
+.lvl{display:grid;gap:6px}
+.lvl h3{margin:6px 0 0;font-size:15px}
+.lvl .rw{display:grid;grid-template-columns:44px 12px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 10px;border-radius:10px;background:var(--card);font-size:14px}
+.lvl .rw b{font:400 18px "Dela Gothic One",sans-serif;text-align:right}
+.lvl .rw i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.lvl .rw .tg{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--ok);color:#fff}
+.lvl .rw .tg.x{background:var(--red)}.lvl .rw .tg.r{background:#0002;color:var(--ink)}
+</style>
+<div class="ov" id="lobby"><div class="card" id="lobbyCard"><h2>こころものさし</h2><p>読み込み中…</p></div></div>
+<div class="ov" id="revOv" hidden><div class="card wide" id="revCard"></div></div>
+<div class="ov" id="help" hidden><div class="card">
+  <h2>ルール</h2>
+  <ol class="rules">
+    <li>みんなで協力するゲーム（2〜10人）。それぞれに<b>1〜100の秘密の数字</b>が配られる。</li>
+    <li>数字そのものは言っちゃだめ。<b>お題に沿ったたとえ</b>で伝える。例：お題「人気の食べ物」で、数字が大きいなら「焼肉」、小さいなら「ゴーヤ」。</li>
+    <li>たとえを入力したら、みんなで相談して、<b>一番小さいと思う人からカードを出す</b>。</li>
+    <li>出したカードより<b>小さい数字がまだ誰かの手元にあったらミス</b>。ライフが1つ減って、そのカードはオープンされる。</li>
+    <li>ライフは<b>みんなで3つ</b>。レベル1は1人1枚、レベル2は2枚、レベル3は3枚。<b>レベル3までクリア</b>したら勝ち。</li>
+  </ol>
+  <p>通話しながらでも、文字だけでも遊べます。</p>
+  <button class="btn go" id="helpClose">閉じる</button>
+</div></div>
+
+<script>
+{
+const COLORS=['#e4572e','#2e86de','#e0a100','#3a9e5c','#9b59b6','#e84393','#16a5a5','#7f8c3a','#d35400','#5d6d7e'];
+const MAXLV=3,LIVES=3;
+const THEMES=[['人気の食べ物','不人気','大人気'],['飼ってみたい動物','飼いたくない','飼いたい'],['強そうな生き物','弱そう','強そう'],['うれしいプレゼント','うれしくない','うれしい'],['住んでみたい場所','住みたくない','住みたい'],['こわいもの','こわくない','こわい'],['かっこいい職業','ふつう','かっこいい'],['重いもの','軽い','重い'],['大きいもの','小さい','大きい'],['値段が高いもの','安い','高い'],['おいしいおやつ','いまいち','最高'],['朝ごはんに食べたいもの','食べたくない','食べたい'],['旅行で行きたい国','行きたくない','行きたい'],['テンションが上がる乗り物','下がる','上がる'],['もらってうれしい一言','うれしくない','うれしい'],['子どもに人気のもの','人気なし','大人気'],['長生きしそうなもの','すぐ終わる','長生き'],['熱いもの','冷たい','熱い'],['速いもの','遅い','速い'],['うるさいもの','静か','うるさい'],['なくなると困るもの','困らない','とても困る'],['夏っぽいもの','夏っぽくない','夏っぽい'],['冬っぽいもの','冬っぽくない','冬っぽい'],['いい匂いのもの','くさい','いい匂い'],['痛そうなこと','痛くない','痛い'],['休みの日にやりたいこと','やりたくない','やりたい'],['ゾンビの世界で役立つもの','役立たない','すごく役立つ'],['無人島に持っていきたいもの','いらない','絶対ほしい'],['デートで行きたい場所','行きたくない','行きたい'],['学校で人気の行事','不人気','大人気'],['言われたらへこむ一言','へこまない','すごくへこむ'],['お金持ちっぽいもの','庶民的','お金持ち'],['伸びそうな趣味','すぐ飽きる','ずっと続く'],['ヒーローの必殺技っぽいもの','弱そう','強そう'],['映画になったら見たいもの','見たくない','見たい'],['小学生がよろこぶもの','よろこばない','大よろこび'],['ストレス発散になること','ならない','すごくなる'],['見た目がかわいいもの','かわいくない','かわいい'],['朝起きてすぐやること','やらない','絶対やる'],['人生で一度はやりたいこと','やらなくていい','絶対やりたい'],['コンビニで買いたいもの','買わない','すぐ買う'],['眠くなるもの','目が覚める','眠くなる'],['実家にありそうなもの','なさそう','絶対ある'],['昔からあるもの','新しい','昔からある'],['未来っぽいもの','古くさい','未来っぽい'],['モテそうな特技','モテない','モテる'],['生まれ変わったらなりたいもの','なりたくない','なりたい'],['キャンプに必要なもの','いらない','必須'],['給料が高そうな仕事','低そう','高そう'],['家にあったらうれしい設備','いらない','ほしい'],['テストに出そうなこと','出ない','絶対出る'],['甘いもの','甘くない','あまい'],['辛いもの','辛くない','からい'],['かたいもの','やわらかい','かたい'],['危険な遊び','安全','危険'],['迷子になりやすい場所','なりにくい','なりやすい'],['ドキドキする瞬間','しない','ドキドキ'],['得意だとうれしい家事','いらない','うれしい'],['かっこいい名前','ダサい','かっこいい'],['もらって困るおみやげ','困らない','困る']];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const rid=()=>Array.from({length:6},()=>'abcdefghjkmnpqrstuvwxyz23456789'[rnd(31)]).join('');
+
+let db=null,uid=null,code=null,G=null,gref=null,unG=null,unS=null,seats=[],online=false;
+let myHand=null,handKey='',master=null,masterKey='',resolving=-1,busy=false,lastFx='',hintTimers={};
+const field=$('#field'),thread=$('#thread'),wait=$('#wait'),dock=$('#dock'),bar=$('#bar'),themeEl=$('#theme'),fx=$('#fx');
+
+/* ---------- 基本 ---------- */
+const meIdx=()=>G?G.players.findIndex(p=>p.uid===uid):-1;
+const nm=i=>esc(G.players[i]?.name||'だれか');
+const col=i=>COLORS[i%COLORS.length];
+const isOut=id=>!!(G.out&&G.out[id]);
+const myVal=id=>myHand?.find(c=>c.id===id)?.v;
+function fxShow(html,c,ms){fx.innerHTML=`<div class="pane" style="--fc:${c||'#fff'}">${html}</div>`;fx.hidden=false;clearTimeout(fx._t);fx._t=setTimeout(()=>{fx.hidden=true},ms||1500)}
+
+/* ---------- 描画 ---------- */
+function renderTop(){
+  if(!G||!G.cards||G.phase==='lobby'){bar.hidden=true;themeEl.hidden=true;return}
+  bar.hidden=false;themeEl.hidden=false;
+  const hearts=Array.from({length:LIVES},(_,k)=>`<i class="${k>=G.lives?'lost':''}${k===G.lives&&G.lastLoss===G.seq?' break':''}">♥</i>`).join('');
+  bar.innerHTML=`<span class="lv">レベル <b>${G.level}</b>/${MAXLV}</span><span>${G.players.length}人・1人${G.level}枚</span><span class="hearts" aria-label="ライフ${G.lives}">${hearts}</span>`;
+  const t=G.theme||[];
+  const canRe=G.host===uid&&G.phase==='play'&&!Object.keys(G.out||{}).length;
+  themeEl.innerHTML=`<div class="t">お題：${esc(t[0])}</div><div class="scale"><span>1 ${esc(t[1])}</span><span class="ln"></span><span>${esc(t[2])} 100</span></div>${canRe?'<button class="reroll" data-a="reroll">お題を変える</button>':''}`;
+}
+function renderField(){
+  if(!G||!G.cards){thread.innerHTML='';wait.innerHTML='';return}
+  const outs=G.cards.filter(c=>isOut(c.id)).map(c=>({...c,...G.out[c.id]})).sort((a,b)=>a.n-b.n||a.v-b.v);
+  thread.innerHTML=outs.length?outs.map(c=>`<div class="pc${c.s==='x'?' miss':c.s==='r'?' rev':''}" style="--c:${col(c.o)}"><div class="n">${c.v}</div><div class="h">${esc(G.hints?.[c.id]||'')}</div><div class="o">${nm(c.o)}</div></div>`).join(''):'<span class="empty">まだ1枚も出ていない。一番小さいと思う人から出そう</span>';
+  if(outs.length)thread.scrollLeft=thread.scrollWidth;
+  const rest=G.cards.filter(c=>!isOut(c.id));
+  wait.innerHTML=rest.length?rest.map(c=>{const h=G.hints?.[c.id],mine=G.players[c.o]?.uid===uid,v=mine?myVal(c.id):null;
+    return `<div class="wc${G.pend&&G.pend.id===c.id?' pend':''}" style="--c:${col(c.o)}"><span class="back2"></span><span class="h${h?'':' none'}">${h?esc(h):'（たとえを考え中…）'}</span><span class="o">${nm(c.o)}${mine&&v!=null?`・あなたの数字 ${v}`:''}</span></div>`}).join(''):'<p class="sub">全部出た！</p>';
+}
+function renderDock(){
+  if(!G||!G.cards||G.phase==='lobby'){dock.hidden=true;return}
+  dock.hidden=false;
+  const m=meIdx(),head=(t,s)=>`<div class="hd">${t}</div>${s?`<p class="sub">${s}</p>`:''}`;
+  let h='';
+  if(m<0)h=head('観戦中');
+  else if(G.phase==='play'){
+    const mine=(myHand||[]).filter(c=>!isOut(c.id)).sort((a,b)=>a.v-b.v);
+    if(!myHand)h=head('カードを配っています…');
+    else if(!mine.length)h=head('あなたのカードは全部出た','ほかの人を応援しよう');
+    else{
+      h=head('あなたのカード',G.pend?'カードを確認中…':'たとえを入れて、自分が一番小さいと思ったら出そう');
+      h+='<div class="hand">'+mine.map(c=>`<div class="mc"><div class="num">${c.v}</div><input class="inp" data-h="${c.id}" maxlength="24" placeholder="たとえを入力（例：焼肉）" value="${esc(G.hints?.[c.id]||'')}"><button class="btn hot" data-a="play" data-id="${c.id}" ${G.pend?'disabled':''}>出す</button></div>`).join('')+'</div>';
+    }
+  }else if(G.phase==='clear'){
+    h=head(`レベル${G.level} クリア！`,`ライフ残り${G.lives}。${G.host===uid?'準備ができたら次へ':'ホストが次のレベルを始めます'}`);
+    if(G.host===uid)h+=`<button class="btn go" data-a="next">レベル${G.level+1}へ（1人${G.level+1}枚）</button>`;
+    h+='<button class="btn" data-a="rev">ここまでの振り返り</button>';
+  }else if(G.phase==='over'){
+    const r=G.result||{};
+    h=head(r.win?'全レベルクリア！':'ゲームオーバー…',esc(r.why||''));
+    h+=`<div class="row"><button class="btn go" data-a="rev">振り返り</button>${G.host===uid?'<button class="btn hot" data-a="again">もう一度</button>':''}<button class="btn" data-a="leave">部屋を出る</button></div>`;
+  }
+  const f=document.activeElement,fid=f?.dataset?.h,pos=f?.selectionStart;
+  const keep={};dock.querySelectorAll('[data-h]').forEach(i=>keep[i.dataset.h]=i.value);
+  dock.innerHTML=h;
+  dock.querySelectorAll('[data-h]').forEach(i=>{if(keep[i.dataset.h]!=null)i.value=keep[i.dataset.h]});
+  if(fid){const i=dock.querySelector(`[data-h="${fid}"]`);if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(e){}}}
+}
+function renderAll(){renderTop();renderField();renderDock()}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;
+  const a=b.dataset.a;
+  if(a==='play')playCard(b.dataset.id);else if(a==='next')nextLevel();else if(a==='rev')showReview();
+  else if(a==='again')again();else if(a==='leave')leave();else if(a==='reroll')reroll();
+});
+dock.addEventListener('input',e=>{const id=e.target.dataset?.h;if(!id)return;clearTimeout(hintTimers[id]);hintTimers[id]=setTimeout(()=>saveHint(id,e.target.value),600)});
+dock.addEventListener('change',e=>{const id=e.target.dataset?.h;if(id){clearTimeout(hintTimers[id]);saveHint(id,e.target.value)}});
+
+/* ---------- 行動 ---------- */
+async function saveHint(id,v){v=String(v).trim().slice(0,24);if(!G||isOut(id)||(G.hints?.[id]||'')===v)return;try{await gref.update({hints:{[id]:v}})}catch(e){}}
+async function playCard(id){
+  if(busy||!G||G.pend||G.phase!=='play'||isOut(id)||myVal(id)==null)return;
+  const i=dock.querySelector(`[data-h="${id}"]`);if(i)await saveHint(id,i.value);
+  busy=true;try{await gref.update({pend:{id,by:uid,n:G.seq},ts:Date.now()})}catch(e){flash('送れませんでした')}busy=false;
+}
+async function reroll(){if(G.host!==uid||Object.keys(G.out||{}).length)return;const t=THEMES[rnd(THEMES.length)];await gref.update({theme:t,ts:Date.now()})}
+function flash(t){const e=$('#err');if(e)e.textContent=t;else fxShow(`<div class="sm">${esc(t)}</div>`,'#fff',1800)}
+
+/* ---------- ホストが配る・判定する ---------- */
+async function deal(s,level){
+  const n=s.players.length*level,nums=shuffle(Array.from({length:100},(_,k)=>k+1)).slice(0,n);
+  const cards=[],hands=s.players.map(()=>[]);let k=0;
+  s.players.forEach((p,pi)=>{for(let j=0;j<level;j++){const id=rid(),v=nums[k++];cards.push({id,o:pi});hands[pi].push({id,v})}});
+  shuffle(cards);
+  const mk={};cards.forEach(c=>{mk[c.id]=hands[c.o].find(x=>x.id===c.id).v});
+  for(let pi=0;pi<s.players.length;pi++)await db.doc(`ito/${code}/hands/${s.players[pi].uid}_${s.gid}_${level}`).set({cards:hands[pi]});
+  await db.doc(`ito/${code}/master/${uid}_${s.gid}_${level}`).set({m:mk});
+  master=mk;masterKey=s.gid+':'+level;
+  Object.assign(s,{phase:'play',level,cards,hints:{},out:{},played:0,pend:null,seq:(s.seq||0)+1,theme:THEMES[rnd(THEMES.length)],lastLoss:-1});
+}
+async function loadMaster(){
+  const k=G.gid+':'+G.level;if(masterKey===k&&master)return master;
+  try{const d=await db.doc(`ito/${code}/master/${uid}_${G.gid}_${G.level}`).get();if(d.exists){master=d.data().m;masterKey=k}}catch(e){}
+  return masterKey===k?master:null;
+}
+async function resolve(){
+  const p=G.pend;if(!p||G.host!==uid||resolving===G.seq||G.phase!=='play')return;
+  resolving=G.seq;
+  const mk=await loadMaster();if(!mk){resolving=-1;return}
+  const v=mk[p.id];if(v==null||isOut(p.id)){await gref.update({pend:null,seq:G.seq+1});return}
+  const n=(G.played||0)+1,upd={pend:null,seq:G.seq+1,played:n,ts:Date.now(),out:{[p.id]:{v,s:'p',n}}};
+  const lower=G.cards.filter(c=>c.id!==p.id&&!isOut(c.id)&&mk[c.id]<v);
+  lower.forEach(c=>{upd.out[c.id]={v:mk[c.id],s:'x',n}});
+  let lives=G.lives;
+  if(lower.length){lives--;upd.lives=lives;upd.lastLoss=G.seq+1}
+  upd.last={id:p.id,v,miss:lower.length};
+  const remain=G.cards.filter(c=>!isOut(c.id)&&c.id!==p.id&&!lower.some(l=>l.id===c.id));
+  const finish=(s,res)=>{
+    const outAll={...G.out,...upd.out};
+    remain.forEach(c=>{if(res==='lose')upd.out[c.id]={v:mk[c.id],s:'r',n:999};outAll[c.id]=upd.out[c.id]||outAll[c.id]});
+    const rows=G.cards.map(c=>({o:c.o,h:G.hints?.[c.id]||'',v:mk[c.id],s:(outAll[c.id]||{}).s||'r'})).sort((a,b)=>a.v-b.v);
+    upd.history=[...(G.history||[]),{level:G.level,theme:G.theme,rows}];
+  };
+  if(lives<=0){upd.phase='over';upd.result={win:false,why:`レベル${G.level}でライフが尽きた`};finish(upd,'lose')}
+  else if(!remain.length){finish(upd,'clear');if(G.level>=MAXLV){upd.phase='over';upd.result={win:true,why:`ライフ${lives}つ残して全レベルクリア`}}else upd.phase='clear'}
+  await gref.update(upd);
+}
+async function nextLevel(){if(G.host!==uid||busy)return;busy=true;const s=clone(G);try{await deal(s,G.level+1);s.ts=Date.now();await gref.set(s)}catch(e){flash('配れませんでした')}busy=false}
+async function startGame(){
+  const ss=seats.slice(0,10);if(ss.length<2||busy)return;busy=true;
+  const s=clone(G);s.gid=(s.gid||0)+1;
+  s.players=ss.map(x=>({uid:x.uid,name:String(x.name||'だれか').slice(0,8)}));
+  Object.assign(s,{lives:LIVES,history:[],result:null});
+  try{await deal(s,1);s.ts=Date.now();await gref.set(s)}catch(e){flash('配れませんでした')}
+  busy=false;
+}
+async function again(){const s=clone(G);s.phase='lobby';s.ts=Date.now();await gref.set(s)}
+
+/* ---------- 演出 ---------- */
+function syncFx(prev){
+  if(!prev||!G||G.phase==='lobby')return;
+  const k=G.seq+':'+G.phase;if(k===lastFx)return;lastFx=k;
+  if(prev.level!==G.level&&G.phase==='play'){fxShow(`<div class="big">レベル${G.level}</div><div class="sm">1人${G.level}枚・お題「${esc(G.theme?.[0])}」</div>`,'#fff',2000);return}
+  if(G.phase==='over'){fxShow(G.result?.win?'<div class="big">全クリア！</div><div class="sm">みんなの心がそろった</div>':'<div class="big">ゲームオーバー</div><div class="sm">ライフが尽きた…</div>',G.result?.win?'#7ee0a8':'#ff9b92',2600);return}
+  if(G.phase==='clear'){fxShow(`<div class="big">クリア！</div><div class="sm">レベル${G.level}・ライフ残り${G.lives}</div>`,'#7ee0a8',2000);return}
+  const l=G.last;if(!l||prev.seq===G.seq||!prev.last&&!l)return;
+  if(l.miss)fxShow(`<div class="big">ミス！</div><div class="sm">${l.v}より小さいカードが${l.miss}枚残っていた。ライフ−1</div>`,'#ff9b92',1800);
+  else fxShow(`<div class="big">${l.v}</div><div class="sm">ナイス！</div>`,'#fff',900);
+}
+
+/* ---------- 振り返り ---------- */
+function showReview(){
+  const ov=$('#revOv'),c=$('#revCard');if(!G)return;
+  const hs=G.history||[];
+  const body=hs.length?hs.map(h=>`<div class="lvl"><h3>レベル${h.level}　お題「${esc(h.theme?.[0])}」<span class="sub">（1 ${esc(h.theme?.[1])} → ${esc(h.theme?.[2])} 100）</span></h3>${h.rows.map(r=>`<div class="rw" style="--c:${col(r.o)}"><b>${r.v}</b><i></i><span>${esc(r.h)||'<span class="sub">（たとえなし）</span>'}　<span class="sub">${nm(r.o)}</span></span><span class="tg ${r.s==='x'?'x':r.s==='r'?'r':''}">${r.s==='x'?'ミス':r.s==='r'?'未提出':'OK'}</span></div>`).join('')}</div>`).join(''):'<p>まだ終わったレベルがありません</p>';
+  c.innerHTML=`<h2>振り返り</h2><p>数字の小さい順。誰がどんなたとえを出したか見てみよう。</p>${body}<button class="btn go" id="revClose">閉じる</button>`;
+  $('#revClose').onclick=()=>{ov.hidden=true};ov.hidden=false;
+}
+
+/* ---------- 部屋 ---------- */
+function applyState(ng){
+  const prev=G;G=ng;
+  if(G.phase==='lobby'){showRoom();bar.hidden=true;themeEl.hidden=true;dock.hidden=true;thread.innerHTML='';wait.innerHTML='';return}
+  $('#lobby').hidden=true;
+  const hk=G.gid+':'+G.level;if(meIdx()>=0&&handKey!==hk)loadHand(hk);
+  renderAll();syncFx(prev);
+  if(G.pend&&G.pend.n===G.seq)resolve();
+}
+async function loadHand(hk){
+  handKey=hk;myHand=null;const [g,l]=hk.split(':');
+  for(let t=0;t<10&&!myHand&&handKey===hk;t++){
+    try{const d=await db.doc(`ito/${code}/hands/${uid}_${g}_${l}`).get();if(d.exists)myHand=d.data().cards}catch(e){}
+    if(!myHand)await sleep(600);
+  }
+  if(handKey===hk)renderAll();
+}
+setInterval(()=>{if(G&&G.pend&&G.pend.n===G.seq&&G.host===uid)resolve()},1500);
+function enter(c){
+  code=c;ls.set('kmRoom',c);gref=db.doc(`ito/${c}`);
+  $('#roomPill').hidden=false;$('#roomCode').textContent=c;
+  unG?.();unS?.();
+  const timer=setTimeout(()=>{if(!G)flash('部屋に接続できません')},10000);
+  unG=gref.onSnapshot(d=>{clearTimeout(timer);if(!d.exists){if(G)leave();return}applyState(d.data())},()=>flash('接続が切れました。開き直してね'));
+  unS=db.collection(`ito/${c}/seats`).onSnapshot(q=>{seats=q.docs.map(x=>({uid:x.id,...x.data()})).sort((a,b)=>a.t-b.t);if(G?.phase==='lobby')showRoom()},()=>{});
+}
+async function leave(){
+  unG?.();unS?.();unG=unS=null;
+  if(code&&G?.phase==='lobby'){try{await db.doc(`ito/${code}/seats/${uid}`).delete()}catch(e){}}
+  G=null;code=null;seats=[];myHand=null;handKey='';ls.set('kmRoom',null);
+  $('#roomPill').hidden=true;bar.hidden=true;themeEl.hidden=true;dock.hidden=true;thread.innerHTML='';wait.innerHTML='';$('#revOv').hidden=true;
+  showHome();
+}
+const myName=()=>($('#nm')?.value||ls.get('tdName')||'').trim().slice(0,8);
+async function createRoom(){
+  const n=myName();if(!n)return flash('ニックネームを入れてね');ls.set('tdName',n);
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c,ok=false;
+  for(let i=0;i<5&&!ok;i++){c=Array.from({length:4},()=>A[rnd(24)]).join('');const d=await db.doc(`ito/${c}`).get();ok=!d.exists||Date.now()-(d.data().ts||0)>864e5}
+  try{
+    await db.doc(`ito/${c}`).set({phase:'lobby',host:uid,gid:0,ts:Date.now()});
+    await db.doc(`ito/${c}/seats/${uid}`).set({name:n,t:Date.now()});
+    enter(c);
+  }catch(e){flash('部屋を作れませんでした。通信を確認してね')}
+}
+async function joinRoom(){
+  const n=myName();if(!n)return flash('ニックネームを入れてね');ls.set('tdName',n);
+  const c=($('#cd').value||'').toUpperCase().replace(/[^A-Z]/g,'');if(c.length!==4)return flash('合言葉は4文字だよ');
+  const d=await db.doc(`ito/${c}`).get();
+  if(!d.exists)return flash('その部屋は見つかりません');
+  if(d.data().phase==='lobby'){try{await db.doc(`ito/${c}/seats/${uid}`).set({name:n,t:Date.now()})}catch(e){return flash('参加できませんでした')}}
+  enter(c);
+}
+async function invite(){
+  const url=location.origin+location.pathname+'#'+code,text=`こころものさしで遊ぼう！ 合言葉は ${code}`;
+  try{if(navigator.share){await navigator.share({title:'こころものさし',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(text+'\n'+url);flash('招待リンクをコピーした！')}catch(e){flash(url)}
+}
+
+/* ---------- ロビー ---------- */
+const card=$('#lobbyCard');
+function showHome(msg){
+  $('#lobby').hidden=false;
+  const keep=$('#nm')?.value,off=online?'':'disabled';
+  card.innerHTML=`<h2>こころものさし</h2><p>1〜100の秘密の数字を、お題に沿ったたとえで伝え合って、みんなで小さい順に並べる協力ゲーム（2〜10人）。</p>
+  <label class="field">ニックネーム<input class="inp" id="nm" maxlength="8" autocomplete="nickname"></label>
+  <button class="btn hot" id="mk" ${off}>部屋をつくる</button>
+  <div class="or">友だちの部屋に入る</div>
+  <div class="join"><input class="inp code-inp" id="cd" maxlength="4" placeholder="ABCD" autocapitalize="characters" aria-label="合言葉" ${off}><button class="btn go" id="jn" ${off}>参加</button></div>
+  <p class="err" id="err">${esc(msg||(online?'':'オンラインに接続中…'))}</p>`;
+  $('#nm').value=keep??(ls.get('tdName')||'');
+  $('#mk').onclick=createRoom;$('#jn').onclick=joinRoom;
+  $('#cd').onkeydown=e=>{if(e.key==='Enter')joinRoom()};
+  const hc=location.hash.slice(1).toUpperCase();if(/^[A-Z]{4}$/.test(hc))$('#cd').value=hc;
+}
+function showRoom(){
+  $('#lobby').hidden=false;
+  const host=G?.host===uid,ss=seats.slice(0,10);
+  const list=ss.map((x,i)=>`<li style="--c:${col(i)}"><i></i>${esc(x.name)}${x.uid===uid?'（あなた）':''}${G?.host===x.uid?'<span style="margin-left:auto;font-size:11px;color:var(--mute)">ホスト</span>':''}</li>`).join('');
+  card.innerHTML=`<h2>部屋に集合</h2><p>招待リンクを送ってね。2〜10人で遊べる。</p>
+  <div class="bigcode">${esc(code)}</div>
+  <button class="btn go" id="inv">招待リンクを送る</button>
+  <ul class="seats">${list}</ul>
+  ${seats.length>10?'<p>11人目以降は観戦になります</p>':''}
+  ${host?`<button class="btn hot" id="st" ${ss.length<2?'disabled':''}>${ss.length<2?'あと1人集まったら開始できる':`${ss.length}人で開始`}</button>`:'<p>ホストが開始するのを待っています…</p>'}
+  <button class="btn" id="lv">部屋を出る</button><p class="err" id="err"></p>`;
+  if(host)$('#st').onclick=startGame;
+  $('#inv').onclick=invite;$('#lv').onclick=leave;
+}
+$('#helpBtn').onclick=()=>{$('#help').hidden=false};
+$('#helpClose').onclick=()=>{$('#help').hidden=true};
+
+/* ---------- Firebase 接続 ---------- */
+const FB='https://www.gstatic.com/firebasejs/10.12.2/';
+function flat(o){const out={};for(const k in o){const v=o[k];if((k==='hints'||k==='out')&&v&&typeof v==='object')for(const j in v)out[k+'.'+j]=v[j];else out[k]=v}return out}
+function makeDb(fs,f){
+  const wrap=s=>({id:s.id,exists:s.exists(),data:()=>s.data()});
+  const docRef=path=>{const r=fs.doc(f,path);return{id:r.id,path,
+    get:async()=>wrap(await fs.getDoc(r)),
+    set:d=>fs.setDoc(r,d),
+    update:d=>fs.updateDoc(r,flat(d)),
+    delete:()=>fs.deleteDoc(r),
+    onSnapshot:(cb,err)=>fs.onSnapshot(r,s=>cb(wrap(s)),err)}};
+  const colRef=path=>{const c=fs.collection(f,path);return{path,doc:id=>docRef(path+'/'+id),
+    onSnapshot:(cb,err)=>fs.onSnapshot(c,q=>cb({docs:q.docs.map(wrap)}),err)}};
+  return{doc:docRef,collection:colRef};
+}
+async function connect(){
+  if(window.tdBackend)return window.tdBackend;
+  const cfg=window.FIREBASE_CONFIG;
+  if(!cfg||!cfg.apiKey||/ここに/.test(cfg.apiKey))return{error:'setup'};
+  const [A,Au,Fs]=await Promise.all([import(FB+'firebase-app.js'),import(FB+'firebase-auth.js'),import(FB+'firebase-firestore.js')]);
+  const app=A.initializeApp(cfg);
+  const cred=await Au.signInAnonymously(Au.getAuth(app));
+  const f=Fs.initializeFirestore(app,{ignoreUndefinedProperties:true});
+  return{uid:cred.user.uid,db:makeDb(Fs,f)};
+}
+(async()=>{
+  showHome();
+  const home=m=>{if(!code)showHome(m)};
+  const fail=()=>home('オンラインに接続できませんでした。通信を確認して、開き直してね');
+  const t=setTimeout(fail,15000);
+  try{
+    const be=await connect();clearTimeout(t);
+    if(be.error)return home('オンライン機能が準備中です');
+    db=be.db;uid=be.uid;online=true;
+    const last=ls.get('kmRoom');
+    if(last){const g=await db.doc(`ito/${last}`).get().catch(()=>null);if(g?.exists&&Date.now()-(g.data().ts||0)<6*36e5){enter(last);return}}
+    home();
+  }catch(e){clearTimeout(t);fail()}
+})();
+}
+</script>
+</body></html>
