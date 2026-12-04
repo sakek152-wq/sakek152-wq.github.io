@@ -15,7 +15,7 @@
    PICTURE: 机の上に積まれた山札と、各自の前に並ぶ出した札。手元には自分の恋文（手札）
    COLOUR and TYPE: 夜のプラム色の机 / 便せんのクリーム / ピンクの封ろう。Dela Gothic One + M PLUS Rounded 1c
    LAYOUT: 1画面固定。上に相手、中央に山札と実況、下に自分の手札と操作 */
-:root{color-scheme:dark;--bg:#2b1523;--panel:#3b2131;--panel2:#4a2a3d;--line:#5f3a50;--ink:#fff4f0;--mute:#c9a6b6;--acc:#ff5d8f;--acc2:#a8264f;--paper:#fff6ec;--paper2:#f3e3d0;--dark:#3a1f30;--gold:#f2c14e;--ok:#4fc38a}
+:root{color-scheme:dark;--bg:#2b1523;--panel:#3b2131;--panel2:#4a2a3d;--line:#5f3a50;--ink:#fff4f0;--mute:#dcc0cc;--acc:#ff5d8f;--acc2:#a8264f;--paper:#fff6ec;--paper2:#f3e3d0;--dark:#3a1f30;--gold:#f2c14e;--ok:#4fc38a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:radial-gradient(120% 80% at 50% 40%,#3a1c2e,var(--bg));color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;overflow:hidden}
@@ -43,7 +43,21 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .cd.back2{background:repeating-linear-gradient(45deg,var(--acc2) 0 6px,#c33a66 6px 12px);box-shadow:0 4px 0 #0005,inset 0 0 0 3px #fff3}
 .cd.back2::before{display:none}
 .cd.back2::after{content:"💌";position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--w)*.36)}
-.mn{display:inline-grid;place-items:center;width:24px;height:30px;border-radius:6px;background:var(--paper);color:var(--dark);font:400 14px "Dela Gothic One",sans-serif;box-shadow:inset 0 5px 0 var(--k),0 2px 0 #0004;flex:none}
+.mn{display:inline-flex;align-items:center;gap:3px;height:28px;padding:0 7px 0 0;border-radius:7px;background:var(--paper);color:var(--dark);font-size:14px;box-shadow:0 2px 0 #0004;flex:none;overflow:hidden}
+.mn b{display:grid;place-items:center;align-self:stretch;min-width:22px;background:var(--k);color:#fff;font:400 14px "Dela Gothic One",sans-serif}
+/* 手札カード：横長で効果が読める */
+.hc{position:relative;display:grid;grid-template-columns:42px minmax(0,1fr);align-items:stretch;min-height:86px;border-radius:14px;background:var(--paper);color:var(--dark);text-align:left;overflow:hidden;box-shadow:0 4px 0 #0005;transition:transform .15s}
+.hc .num{display:grid;place-content:center;justify-items:center;gap:2px;background:var(--k);color:#fff;font:400 28px/1 "Dela Gothic One",sans-serif;text-shadow:0 2px 0 #0003}
+.hc .num i{font-style:normal;font-size:16px;text-shadow:none}
+.hc .tx{display:grid;align-content:center;gap:3px;padding:8px 9px}
+.hc .tx b{font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hc .tx small{font-size:12.5px;font-weight:800;color:#6b4a5b;line-height:1.3}
+button.hc{cursor:pointer}button.hc:hover{transform:translateY(-3px)}
+.hc.sel{transform:translateY(-4px);box-shadow:0 0 0 4px var(--acc),0 8px 0 #0005}
+.hc.in{animation:dealin .45s cubic-bezier(.3,1.4,.5,1)}
+.turnbar{font:400 17px/1.2 "Dela Gothic One",sans-serif;padding:8px 12px;border-radius:12px;background:#0003;color:var(--mute)}
+.turnbar.me{background:var(--acc);color:#fff;animation:glow 1.6s ease-in-out infinite alternate}
+@keyframes glow{to{box-shadow:0 0 18px #ff5d8f99}}
 .mn.new{animation:drop .5s cubic-bezier(.3,1.5,.5,1)}
 @keyframes drop{from{transform:translateY(-24px) scale(1.4);opacity:0}}
 </style>
@@ -78,8 +92,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 
 <style>
 .table{min-height:0;display:grid;align-content:safe center;justify-items:center;gap:10px;padding:8px 4px 4px;overflow:auto}
-@media (max-height:780px){.table{gap:6px}.stack .cd{--w:46px}.stack .faceup .cd{--w:36px}.say{padding:6px 12px;font-size:13px}.tbtn{min-height:30px}}
-.opps.many .op{padding:6px 8px;gap:3px}.opps.many .disc{min-height:26px}.opps.many .mn{width:20px;height:26px;font-size:12px}
+@media (max-height:780px){.table{gap:6px}.stack .cd{--w:46px}.say{padding:7px 12px;font-size:14px}.tbtn{min-height:30px}.hc{min-height:76px}.hc .num{font-size:28px}}
+.opps.many .op{padding:6px 8px;gap:3px}.opps.many .disc{min-height:26px}.opps.many .mn{height:26px;font-size:12px}.opps.many .mn b{min-width:19px;font-size:12px}
 .pile{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;justify-content:center}
 .stack{display:grid;justify-items:center;gap:4px;font-size:12px;font-weight:800;color:var(--mute)}
 .stack .cd{--w:62px}
@@ -87,9 +101,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .stack .deck .cd:nth-child(1){position:absolute;top:-4px;left:-4px}
 .stack .deck .cd:nth-child(2){position:absolute;top:-2px;left:-2px}
 .stack .cnt{font:400 18px "Dela Gothic One",sans-serif;color:var(--ink)}
-.faceup{display:flex;gap:4px}
-.stack .faceup .cd{--w:44px}
-.say{max-width:min(520px,100%);background:var(--paper);color:var(--dark);border-radius:16px;padding:8px 14px;font-size:14px;font-weight:800;text-align:center;box-shadow:0 4px 0 #0004;position:relative}
+.faceup{display:flex;gap:4px;min-height:62px;align-items:center}
+.say{max-width:min(520px,100%);background:var(--paper);color:var(--dark);border-radius:16px;padding:10px 16px;font-size:15px;line-height:1.45;font-weight:800;text-align:center;box-shadow:0 4px 0 #0004;position:relative}
 .say:empty{display:none}
 .say.new{animation:popin .35s cubic-bezier(.3,1.6,.5,1)}
 @keyframes popin{from{transform:scale(.7);opacity:0}}
@@ -99,7 +112,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
   <section class="table" id="table"></section>
 
 <style>
-.dock{display:grid;gap:8px;background:var(--panel);border-radius:18px;padding:10px 12px 12px;box-shadow:0 -3px 0 var(--line)}
+.dock{display:grid;gap:8px;max-height:72dvh;overflow:auto;background:var(--panel);border-radius:18px;padding:10px 12px 12px;box-shadow:0 -3px 0 var(--line)}
 .dock[hidden]{display:none}
 .me{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:800;font-size:14px}
 .me .disc{min-height:0}
@@ -108,7 +121,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .sub:empty{display:none}
 .memo{font-size:12px;font-weight:800;background:#0003;border-radius:10px;padding:5px 10px;color:var(--gold)}
 .memo:empty{display:none}
-.hand{display:flex;gap:10px;justify-content:center;padding-top:6px}
+.hand{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .hand .cd{--w:clamp(72px,min(24vw,14dvh),100px)}
 .hand button.cd{cursor:pointer}
 .hand button.cd:hover{transform:translateY(-4px)}
@@ -121,8 +134,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .chip{min-height:40px;padding:4px 12px;border-radius:12px;background:var(--panel2);font-weight:800;font-size:14px;box-shadow:0 3px 0 #0004;border-left:4px solid var(--c,transparent)}
 .chip[aria-pressed="true"]{background:var(--acc);color:#fff}
 .chip:disabled{opacity:.35;cursor:default}
-.gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}
-.gg .chip{display:flex;align-items:center;gap:6px;padding:4px 8px;font-size:13px}
+.gg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.gg .chip{display:flex;align-items:center;gap:5px;min-height:36px;padding:3px 6px 3px 3px;font-size:12.5px;white-space:nowrap;overflow:hidden;border-left:0}
+.gg .chip .mn{height:26px;padding-right:4px}.gg .chip .mn b{min-width:18px}
 .btn{position:relative;min-height:50px;border-radius:14px;background:var(--panel2);font-weight:800;font-size:16px;padding:0 16px;box-shadow:0 4px 0 #0005;transition:transform .08s}
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #0005}
 .btn:disabled{opacity:.4;cursor:default}
@@ -195,7 +209,7 @@ table.ct{width:100%;border-collapse:collapse;font-size:13px}
     <li>手札は<b>いつも1枚</b>。自分の番に山札から1枚引いて、2枚のうち<b>1枚を出して効果を使う</b>。</li>
     <li>カードの効果で相手を<b>脱落</b>させられる。最後のひとりになるか、山札がなくなった時点で<b>いちばん大きい数字</b>を持っていた人がラウンドの勝ち（♥＋1）。</li>
     <li>ラウンドの最初に1枚を伏せて抜く（2人のときはさらに3枚を表向きで抜く）。</li>
-    <li>♥を規定数（2人:6 / 3人:5 / 4人:4 / 5〜6人:3、短めなら3）集めた人の優勝。</li>
+    <li>♥を規定数（シンプル 2人:7 / 3人:5 / 4人:4、フル 2人:6 / 3人:5 / 4人:4 / 5〜6人:3、短めなら3）集めた人の優勝。</li>
   </ol>
   <div class="clist" id="clist"></div>
   <button class="btn go" id="helpClose">閉じる</button>
@@ -205,18 +219,26 @@ table.ct{width:100%;border-collapse:collapse;font-size:13px}
 {
 /* ---------- カード ---------- */
 const CARDS=[
- {v:0,n:'うわさ屋',c:2,e:'🗣️',col:'#8e7cc3',t:'効果なし。ラウンドの終わりに、生き残っている人の中でうわさ屋を出した（捨てた）のが自分だけなら、♥＋1。'},
- {v:1,n:'名探偵',c:6,e:'🔍',col:'#4a90d9',t:'相手を1人選び、名探偵以外のカードを言い当てる。当たったら相手は脱落。'},
- {v:2,n:'新聞部',c:2,e:'📰',col:'#3fa89a',t:'相手を1人選び、手札をこっそり見る。'},
- {v:3,n:'ライバル',c:2,e:'🔥',col:'#e67e22',t:'相手を1人選び、手札をこっそり見せ合う。数字が小さいほうが脱落（同じなら何もなし）。'},
- {v:4,n:'保健委員',c:2,e:'🩹',col:'#3bb273',t:'次の自分の番まで、ほかの人のカードの対象にならない。'},
- {v:5,n:'先生',c:2,e:'📏',col:'#c0392b',t:'だれか1人（自分も可）の手札を捨てさせ、山札から1枚引かせる。'},
- {v:6,n:'図書委員',c:2,e:'📚',col:'#1a8f7a',t:'山札から2枚引き、3枚から1枚だけ残して、残りは山札の下へ。'},
- {v:7,n:'転校生',c:1,e:'🎒',col:'#34495e',t:'相手を1人選び、手札を交換する。'},
- {v:8,n:'幼なじみ',c:1,e:'🌸',col:'#e84393',t:'先生か転校生と一緒に持っているときは、こっちを出さないといけない。'},
- {v:9,n:'マドンナ',c:1,e:'💌',col:'#d4a017',t:'出したり捨てたりしたら脱落。最後まで持っていれば最強。'}];
+ {v:0,n:'うわさ屋',c:2,e:'🗣️',col:'#8e7cc3',s:'最後に自分だけ出してたら♥+1',t:'効果なし。ラウンドの終わりに、生き残っている人の中でうわさ屋を出した（捨てた）のが自分だけなら、♥＋1。'},
+ {v:1,n:'名探偵',c:6,e:'🔍',col:'#4a90d9',s:'相手の札を当てたら脱落',t:'相手を1人選び、名探偵以外のカードを言い当てる。当たったら相手は脱落。'},
+ {v:2,n:'新聞部',c:2,e:'📰',col:'#3fa89a',s:'相手の札をこっそり見る',t:'相手を1人選び、手札をこっそり見る。'},
+ {v:3,n:'ライバル',c:2,e:'🔥',col:'#e67e22',s:'見せ合って小さいほうが脱落',t:'相手を1人選び、手札をこっそり見せ合う。数字が小さいほうが脱落（同じなら何もなし）。'},
+ {v:4,n:'保健委員',c:2,e:'🩹',col:'#3bb273',s:'次の番まで守られる',t:'次の自分の番まで、ほかの人のカードの対象にならない。'},
+ {v:5,n:'先生',c:2,e:'📏',col:'#c0392b',s:'札を捨てさせて引き直し',t:'だれか1人（自分も可）の手札を捨てさせ、山札から1枚引かせる。'},
+ {v:6,n:'図書委員',c:2,e:'📚',col:'#1a8f7a',s:'2枚引いて1枚だけ残す',t:'山札から2枚引き、3枚から1枚だけ残して、残りは山札の下へ。'},
+ {v:7,n:'転校生',c:1,e:'🎒',col:'#34495e',s:'相手と札を交換',t:'相手を1人選び、手札を交換する。'},
+ {v:8,n:'幼なじみ',c:1,e:'🌸',col:'#e84393',s:'先生・転校生と一緒なら出す',t:'先生か転校生と一緒に持っているときは、こっちを出さないといけない。'},
+ {v:9,n:'マドンナ',c:1,e:'💌',col:'#d4a017',s:'手放したら脱落',t:'出したり捨てたりしたら脱落。最後まで持っていれば最強。'}];
 const NEEDT=[1,2,3,5,7];
-const GOAL={2:6,3:5,4:4,5:3,6:3};
+const GOAL={2:6,3:5,4:4,5:3,6:3},GOAL_S={2:7,3:5,4:4};
+/* シンプル版：うわさ屋・図書委員なし、名探偵5枚、表示の数字は1〜8 */
+const inMode=(v,m)=>m!=='simple'||(v!==0&&v!==6);
+const cntOf=(v,m)=>m==='simple'?(v===0||v===6?0:v===1?5:CARDS[v].c):CARDS[v].c;
+const modeCards=m=>CARDS.filter(x=>inMode(x.v,m));
+const goalOf=(m,n,short)=>short?3:(m==='simple'?GOAL_S[n]:GOAL[n]);
+let modeSel='simple';
+const curMode=()=>(G&&G.mode)||modeSel;
+const dn=(v,m)=>((m||curMode())==='simple'&&v>=7)?v-1:v;
 const COLORS=['#ff5d8f','#4a90d9','#f2c14e','#4fc38a','#a17be0','#ff8a3d'];
 const CPUN=['ミカ','ソラ','レン','ハル','ユイ'];
 
@@ -228,8 +250,8 @@ const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 /* ---------- ルール（エンジン） ---------- */
-const PUB=['phase','gid','round','target','players','turn','deckN','faceUp','asideOut','seq','last','log','rr','result','chN'];
-const fullDeck=()=>{const d=[];CARDS.forEach(c=>{for(let i=0;i<c.c;i++)d.push(c.v)});return shuffle(d)};
+const PUB=['mode','phase','gid','round','target','players','turn','deckN','faceUp','asideOut','seq','last','log','rr','result','chN'];
+const fullDeck=m=>{const d=[];CARDS.forEach(c=>{for(let i=0;i<cntOf(c.v,m);i++)d.push(c.v)});return shuffle(d)};
 const alive=S=>S.players.map((_,i)=>i).filter(i=>!S.players[i].out);
 const addLog=(S,t)=>{S.log=[...(S.log||[]),t].slice(-60)};
 const note=(S,u,o)=>{S.notes[u]=[...(S.notes[u]||[]),{...o,seq:S.seq}].slice(-6)};
@@ -239,7 +261,7 @@ const mustCountess=h=>h.includes(8)&&(h.includes(5)||h.includes(7));
 const tgtList=(S,i,v)=>S.players.map((_,j)=>j).filter(j=>!S.players[j].out&&(j===i?v===5:!S.players[j].prot));
 function newRound(S,start){
   S.round=(S.round||0)+1;
-  const d=fullDeck();S.aside=d.pop();S.asideOut=false;
+  const d=fullDeck(S.mode);S.aside=d.pop();S.asideOut=false;
   S.faceUp=S.players.length===2?[d.pop(),d.pop(),d.pop()]:[];
   S.hands={};S.notes={};if(S.mem)S.mem={};
   S.players.forEach(p=>{p.out=false;p.prot=false;p.spy=false;p.disc=[];S.hands[p.uid]=[d.pop()]});
@@ -258,7 +280,7 @@ function play(S,a){
   let t=null;
   if(tl.length){t=a.t==null?null:+a.t;if(!tl.includes(t))throw 'target'}
   const g=a.g==null?null:+a.g;
-  if(v===1&&t!=null&&(g==null||g===1||!CARDS[g]))throw 'guess';
+  if(v===1&&t!=null&&(g==null||g===1||!CARDS[g]||!inMode(g,S.mode)))throw 'guess';
   h.splice(k,1);p.disc.push(v);if(v===0)p.spy=true;
   forget(S,i,v);
   const N=j=>S.players[j].name,C=x=>CARDS[x].n;
@@ -321,15 +343,15 @@ function roundEnd(S){
   if(top>=S.target){S.phase='over';S.result={win:S.players.map((_,j)=>j).filter(j=>S.players[j].tokens===top)}}
 }
 function nextRound(S){const w=S.rr?.win?.length?S.rr.win:[0];newRound(S,w[rnd(w.length)]);S.seq=(S.seq||0)+1}
-function newGame(players,target,gid,seq,mem){
-  const S={gid,seq,target,round:0,result:null,players:players.map(p=>({uid:p.uid,name:p.name,cpu:!!p.cpu,tokens:0}))};
+function newGame(players,target,gid,seq,mem,mode){
+  const S={mode:mode||'full',gid,seq,target,round:0,result:null,players:players.map(p=>({uid:p.uid,name:p.name,cpu:!!p.cpu,tokens:0}))};
   if(mem)S.mem={};newRound(S,rnd(S.players.length));S.seq++;return S;
 }
 const pub=S=>{const o={};for(const k of PUB)if(S[k]!==undefined)o[k]=clone(S[k]);return o};
 
 /* ---------- CPU ---------- */
 function unseen(S,i){
-  const c=CARDS.map(x=>x.c);
+  const c=CARDS.map(x=>cntOf(x.v,S.mode));
   S.players.forEach(p=>p.disc.forEach(v=>c[v]--));(S.faceUp||[]).forEach(v=>c[v]--);(S.hands[S.players[i].uid]||[]).forEach(v=>c[v]--);
   return c.map(x=>Math.max(0,x));
 }
@@ -349,7 +371,7 @@ function cpuMove(S,i){
       case 0:sc+=2;break;
       case 1:{if(!oth.length)break;const kj=oth.find(j=>kn(j)!=null&&kn(j)!==1);
         if(kj!=null){t=kj;g=kn(kj);sc+=10;break}
-        t=pick(()=>true);let bg=null,bc=-1;for(let q=0;q<=9;q++){if(q===1)continue;if(cnt[q]>bc||(cnt[q]===bc&&rnd(2))){bc=cnt[q];bg=q}}
+        t=pick(()=>true);let bg=null,bc=-1;for(let q=0;q<=9;q++){if(q===1||!inMode(q,S.mode))continue;if(cnt[q]>bc||(cnt[q]===bc&&rnd(2))){bc=cnt[q];bg=q}}
         g=bg??5;sc+=2+8*bc/tot;break}
       case 2:t=pick(j=>kn(j)==null);sc+=oth.length?3:0;break;
       case 3:{if(!oth.length)break;const kw=oth.find(j=>kn(j)!=null&&kn(j)<y);if(kw!=null){t=kw;sc+=10;break}
@@ -382,9 +404,10 @@ const col=i=>COLORS[i%COLORS.length];
 const pn=i=>esc(G.players[i]?.name||'だれか');
 function myCards(){if(!G||!G.players)return null;if(solo)return S.hands[uid]||[];if(!H||H.seq!==G.seq)return null;return H.cards||[]}
 const myNotes=()=>solo?(S.notes[uid]||[]):(H&&H.notes)||[];
-const cardHTML=(v,cls='',tag='div',attr='')=>{const c=CARDS[v];return `<${tag} class="cd ${cls}" style="--k:${c.col}" ${attr}><b>${v}</b><i>${c.e}</i><span>${c.n}</span></${tag}>`};
+const cardHTML=(v,cls='',tag='div',attr='')=>{const c=CARDS[v];return `<${tag} class="cd ${cls}" style="--k:${c.col}" ${attr}><b>${dn(v)}</b><i>${c.e}</i><span>${c.n}</span></${tag}>`};
 const backHTML=(cls='')=>`<div class="cd back2 ${cls}"></div>`;
-const mini=(v,cls='')=>`<span class="mn ${cls}" style="--k:${CARDS[v].col}" title="${v} ${CARDS[v].n}">${v}</span>`;
+const mini=(v,cls='')=>`<span class="mn ${cls}" style="--k:${CARDS[v].col}" title="${CARDS[v].n}"><b>${dn(v)}</b>${CARDS[v].e}</span>`;
+const handHTML=(v,cls='',tag='div',attr='')=>{const c=CARDS[v];return `<${tag} class="hc ${cls}" style="--k:${c.col}" ${attr}><span class="num">${dn(v)}<i>${c.e}</i></span><span class="tx"><b>${c.n}</b><small>${c.s}</small></span></${tag}>`};
 function fxShow(html,ms,c){fx.innerHTML=`<div class="pane" style="--fc:${c||'#fff'}">${html}</div>`;fx.hidden=false;clearTimeout(fx._t);fxBusyUntil=Date.now()+(ms||1500);fx._t=setTimeout(()=>{fx.hidden=true},ms||1500)}
 function flash(t){const e=$('#err');if(e&&!$('#lobby').hidden)e.textContent=t;else fxShow(`<div class="sm">${esc(t)}</div>`,1600)}
 const ERRS={countess:'幼なじみを出さないといけない！',target:'相手を選んでね',guess:'推理するカードを選んでね',nocard:'そのカードは持っていない',phase:'いまは出せない'};
@@ -411,7 +434,7 @@ function renderTable(){
   table.innerHTML=`<div class="pile">
     <div class="stack"><div class="deck">${G.deckN>1?backHTML():''}${G.deckN>0?backHTML():''}${G.deckN>0?backHTML():'<div class="cd" style="opacity:.15"></div>'}</div><span>山札 <span class="cnt">${G.deckN}</span></span></div>
     <div class="stack">${G.asideOut?'<div class="cd" style="opacity:.15"></div>':backHTML()}<span>伏せ札</span></div>
-    ${(G.faceUp||[]).length?`<div class="stack"><div class="faceup">${G.faceUp.map(v=>cardHTML(v)).join('')}</div><span>公開して抜いた札</span></div>`:''}
+    ${(G.faceUp||[]).length?`<div class="stack"><div class="faceup">${G.faceUp.map(v=>mini(v)).join('')}</div><span>はじめに抜いた札</span></div>`:''}
   </div>
   <div class="say${l&&l.seq===G.seq?' new':''}">${l?esc(l.txt):esc(`ラウンド${G.round}。${G.players[G.turn]?.name||''}の番から`)}</div>
   <div class="tools"><button class="tbtn" data-a="tbl">📋 カード表</button><button class="tbtn" data-a="log">📜 ログ</button></div>`;
@@ -421,8 +444,8 @@ function memoText(){
   const ns=myNotes();const n=ns[ns.length-1];if(!n||!G.players[n.who])return '';
   const who=G.players[n.who].name;
   const how={peek:'新聞部で見た',baron:'ライバルで見せ合った',king:'転校生で交換した相手に渡した'}[n.k]||'';
-  if(n.k==='king')return `🤫 ${who}は「${n.gave} ${CARDS[n.gave].n}」を持っている（転校生で交換）`;
-  return `🤫 ${who}の手札は「${n.v} ${CARDS[n.v].n}」だった（${how}）`;
+  if(n.k==='king')return `🤫 ${who}は「${dn(n.gave)} ${CARDS[n.gave].n}」を持っている（転校生で交換）`;
+  return `🤫 ${who}の手札は「${dn(n.v)} ${CARDS[n.v].n}」だった（${how}）`;
 }
 function renderDock(){
   const m=meI();
@@ -442,32 +465,32 @@ function renderDock(){
   if(!cards){h+='<div class="hd">カードを受け取っています…</div>';dock.innerHTML=h;return}
   const mine=isMyTurn();
   if(G.phase==='chancellor'&&mine){
-    h+=`<div class="hd">図書委員：残す1枚を選ぶ</div><p class="sub">選ばなかったカードは山札の下に戻る</p>`;
-    h+=`<div class="hand">${cards.map((v,q)=>cardHTML(v,`${sel&&sel.q===q?'sel':''}${q>0?' in':''}`,'button',`data-a="pick" data-q="${q}" aria-label="${CARDS[v].n}"`)).join('')}</div>`;
+    h+=`<div class="turnbar me">図書委員：残す1枚をタップ</div><p class="sub">選ばなかったカードは山札の下に戻る</p>`;
+    h+=`<div class="hand">${cards.map((v,q)=>handHTML(v,`${sel&&sel.q===q?'sel':''}${q>0?' in':''}`,'button',`data-a="pick" data-q="${q}" aria-label="${CARDS[v].n}"`)).join('')}</div>`;
     h+=`<button class="btn hot" data-a="keep" ${sel?'':'disabled'}>${sel?`「${CARDS[cards[sel.q]].n}」を残す`:'カードを選んでね'}</button>`;
     dock.innerHTML=h;return;
   }
   if(!mine){
     const tn=G.players[G.turn]?.name||'';
-    h+=`<div class="hd">${esc(tn)}の番…</div>`;
-    h+=`<div class="hand">${cards.map(v=>cardHTML(v)).join('')}</div>`;
+    h+=`<div class="turnbar">${esc(tn)}の番…</div>`;
+    h+=`<div class="hand">${cards.map(v=>handHTML(v)).join('')}</div>`;
     dock.innerHTML=h;return;
   }
-  h+=`<div class="hd">あなたの番：1枚えらんで出そう</div>`;
-  h+=`<div class="hand">${cards.map((v,q)=>cardHTML(v,`${sel&&sel.q===q?'sel':''}${q===cards.length-1&&cards.length===2?' in':''}`,'button',`data-a="pick" data-q="${q}" aria-label="${CARDS[v].n}を選ぶ"`)).join('')}</div>`;
+  h+=`<div class="turnbar me">あなたの番！ 出すカードをタップ</div>`;
+  h+=`<div class="hand">${cards.map((v,q)=>handHTML(v,`${sel&&sel.q===q?'sel':''}${q===cards.length-1&&cards.length===2?' in':''}`,'button',`data-a="pick" data-q="${q}" aria-label="${CARDS[v].n}を選ぶ"`)).join('')}</div>`;
   if(sel){
     const v=cards[sel.q],c=CARDS[v];
-    h+=`<div class="eff"><b>${v} ${c.n}</b>：${c.t}</div>`;
+    if(v!==1)h+=`<p class="sub">${c.t}</p>`;
     let ready=true;
     if(v!==8&&mustCountess(cards)){h+='<p class="sub" style="color:var(--acc)">幼なじみと先生・転校生を持っているので、幼なじみを出さないといけない</p>';ready=false}
     else if(NEEDT.includes(v)){
       const tl=tgtList(G,m,v);
       if(!tl.length)h+='<p class="sub">選べる相手がいないので、効果なしで出すことになる</p>';
       else{
-        h+=`<div class="opts">${tl.map(j=>`<button class="chip" style="--c:${col(j)}" data-a="tgt" data-j="${j}" aria-pressed="${sel.t===j}">${j===m?'じぶん':pn(j)}</button>`).join('')}</div>`;
+        h+=`<p class="sub">${v===5?'だれの札を捨てさせる？':'だれに使う？'}</p><div class="opts">${tl.map(j=>`<button class="chip" style="--c:${col(j)}" data-a="tgt" data-j="${j}" aria-pressed="${sel.t===j}">${j===m?'じぶん':pn(j)}</button>`).join('')}</div>`;
         if(sel.t==null)ready=false;
         if(v===1){
-          h+=`<p class="sub">何を持っていると思う？</p><div class="gg">${CARDS.filter(x=>x.v!==1).map(x=>`<button class="chip" data-a="gs" data-g="${x.v}" aria-pressed="${sel.g===x.v}">${mini(x.v)}${x.n}</button>`).join('')}</div>`;
+          h+=`<p class="sub">何を持っていると思う？</p><div class="gg">${modeCards(G.mode).filter(x=>x.v!==1).map(x=>`<button class="chip" data-a="gs" data-g="${x.v}" aria-pressed="${sel.g===x.v}">${mini(x.v)}${x.n}</button>`).join('')}</div>`;
           if(sel.g==null)ready=false;
         }
       }
@@ -511,7 +534,7 @@ function showSheet(kind){
     const seen=CARDS.map(()=>0);G.players.forEach(p=>p.disc.forEach(v=>seen[v]++));(G.faceUp||[]).forEach(v=>seen[v]++);
     const mine=CARDS.map(()=>0);(myCards()||[]).forEach(v=>mine[v]++);
     c.innerHTML=`<h2>カード表</h2><p>出た札と公開札から、まだどこかにある枚数を数えよう（自分の手札も引いてある）。</p>
-    <table class="ct"><tr><th>数字</th><th>カード</th><th>全部</th><th>出た</th><th>手元</th><th>残り</th></tr>${CARDS.map(x=>{const r=x.c-seen[x.v]-mine[x.v];return `<tr><td>${mini(x.v)}</td><td>${x.e} ${x.n}</td><td>${x.c}</td><td>${seen[x.v]||'<span class="z">0</span>'}</td><td>${mine[x.v]||'<span class="z">0</span>'}</td><td><b>${r}</b></td></tr>`}).join('')}</table>
+    <table class="ct"><tr><th>数字</th><th>カード</th><th>全部</th><th>出た</th><th>手元</th><th>残り</th></tr>${modeCards(G.mode).map(x=>{const cc=cntOf(x.v,G.mode),r=cc-seen[x.v]-mine[x.v];return `<tr><td>${mini(x.v)}</td><td>${x.n}</td><td>${cc}</td><td>${seen[x.v]||'<span class="z">0</span>'}</td><td>${mine[x.v]||'<span class="z">0</span>'}</td><td><b>${r}</b></td></tr>`}).join('')}</table>
     <button class="btn go" data-a="sheetX">閉じる</button>`;
   }else{
     c.innerHTML=`<h2>ログ</h2><ol class="loglist">${(G.log||[]).map(t=>`<li>${esc(t)}</li>`).join('')}</ol><button class="btn go" data-a="sheetX">閉じる</button>`;
@@ -523,7 +546,7 @@ function showRR(){
   const rows=G.players.map((p,j)=>{const hv=r.hands[j];const w=r.win.includes(j);
     return `<div class="r${w?' win':''}" style="--c:${col(j)}"><i></i><span>${pn(j)}${w?' <span class="plus">勝ち ＋1</span>':''}${r.spy===j?' <span class="plus">🗣️＋1</span>':''}</span>${hv!=null?cardHTML(hv):'<span class="sub">脱落</span>'}<span class="tok">♥${p.tokens}</span></div>`}).join('');
   const champ=over?G.result.win.map(j=>G.players[j].name).join('と'):'';
-  $('#rrCard').innerHTML=`<h2>${over?`🏆 ${esc(champ)}の優勝！`:`ラウンド${G.round} 結果`}</h2><p>${esc(r.why)}${r.aside!=null?`。伏せ札は「${r.aside} ${CARDS[r.aside].n}」`:''}</p><div class="rr">${rows}</div>
+  $('#rrCard').innerHTML=`<h2>${over?`🏆 ${esc(champ)}の優勝！`:`ラウンド${G.round} 結果`}</h2><p>${esc(r.why)}${r.aside!=null?`。伏せ札は「${dn(r.aside)} ${CARDS[r.aside].n}」`:''}</p><div class="rr">${rows}</div>
   <div class="row">${host?(over?'<button class="btn hot" data-a="again">もう一度</button>':'<button class="btn go" data-a="next">次のラウンドへ</button>'):''}${over?'<button class="btn" data-a="leave">部屋を出る</button>':''}<button class="btn" data-a="rrX">盤面を見る</button></div>`;
   $('#rrOv').hidden=false;
 }
@@ -571,7 +594,7 @@ function startSolo(n){
   solo=true;realUid=realUid||uid;uid='me';
   const name=myName()||'あなた';if(name!=='あなた')ls.set('llName',name);
   const ps=[{uid:'me',name},...CPUN.slice(0,n).map((x,i)=>({uid:'cpu'+i,name:x,cpu:true}))];
-  S=newGame(ps,tokSel==='short'?3:GOAL[ps.length],1,0,true);
+  S=newGame(ps,goalOf(modeSel,ps.length,tokSel==='short'),1,0,true,modeSel);
   fxInit=false;lastSeen=-1;lastNote=-1;rrShown=-1;seenOut={};sel=null;
   $('#lobby').hidden=true;$('#roomPill').hidden=false;$('#roomLbl').textContent='CPU対戦';$('#roomCode').textContent=ps.length+'人';
   soloStep();
@@ -582,7 +605,7 @@ function nextR(){
   hostDo(S2=>nextRound(S2));
 }
 function again(){
-  if(solo){const ps=S.players.map(p=>({uid:p.uid,name:p.name,cpu:p.cpu}));S=newGame(ps,S.target,1,S.seq,true);sel=null;rrShown=-1;soloStep();return}
+  if(solo){const ps=S.players.map(p=>({uid:p.uid,name:p.name,cpu:p.cpu}));S=newGame(ps,S.target,1,S.seq,true,S.mode);sel=null;rrShown=-1;soloStep();return}
   if(G.host!==uid)return;gref.set({phase:'lobby',host:uid,gid:G.gid||0,seq:(G.seq||0)+1,ts:Date.now()});
 }
 
@@ -619,7 +642,8 @@ setInterval(()=>{if(!solo&&G&&G.pend&&G.pend.n===G.seq&&G.host===uid)resolve()},
 async function startGame(){
   const ss=seats.slice(0,6);if(ss.length<2||busy)return;busy=true;
   const ps=ss.map(x=>({uid:x.uid,name:String(x.name||'だれか').slice(0,8)}));
-  const S2=newGame(ps,tokSel==='short'?3:GOAL[ps.length],(G.gid||0)+1,G.seq||0,false);
+  if(modeSel==='simple'&&ps.length>4){busy=false;return flash('シンプル版は4人まで')}
+  const S2=newGame(ps,goalOf(modeSel,ps.length,tokSel==='short'),(G.gid||0)+1,G.seq||0,false,modeSel);
   try{await persist(S2)}catch(e){flash('配れませんでした')}
   busy=false;
 }
@@ -684,8 +708,8 @@ async function invite(){
 
 /* ---------- ロビー ---------- */
 const card=$('#lobbyCard');
-const segHTML=()=>`<div class="field">長さ<div class="seg"><button class="btn" data-len="std" aria-pressed="${tokSel==='std'}">ふつう</button><button class="btn" data-len="short" aria-pressed="${tokSel==='short'}">短め（♥3）</button></div></div>`;
-const bindSeg=redraw=>card.querySelectorAll('[data-len]').forEach(b=>b.onclick=()=>{tokSel=b.dataset.len;ls.set('llLen',tokSel);redraw()});
+const segHTML=()=>`<div class="field">ルール<div class="seg"><button class="btn" data-mode="simple" aria-pressed="${modeSel==='simple'}">シンプル（8種類）</button><button class="btn" data-mode="full" aria-pressed="${modeSel==='full'}">フル（10種類）</button></div><span style="font-weight:500">${modeSel==='simple'?'はじめての人向け。2〜4人':'うわさ屋・図書委員入り。2〜6人'}</span></div><div class="field">長さ<div class="seg"><button class="btn" data-len="std" aria-pressed="${tokSel==='std'}">ふつう</button><button class="btn" data-len="short" aria-pressed="${tokSel==='short'}">短め（♥3）</button></div></div>`;
+const bindSeg=redraw=>{card.querySelectorAll('[data-len]').forEach(b=>b.onclick=()=>{tokSel=b.dataset.len;ls.set('llLen',tokSel);redraw()});card.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{modeSel=b.dataset.mode;ls.set('llMode',modeSel);redraw()})};
 function showHome(msg){
   $('#lobby').hidden=false;
   const keep=$('#nm')?.value,off=online?'':'disabled';
@@ -714,12 +738,12 @@ function showRoom(){
   <button class="btn go" id="inv">招待リンクを送る</button>
   <ul class="seats">${list}</ul>
   ${seats.length>6?'<p>7人目以降は観戦になります</p>':''}
-  ${host?segHTML()+`<button class="btn hot" id="st" ${ss.length<2?'disabled':''}>${ss.length<2?'あと1人集まったら開始できる':`${ss.length}人で開始（♥${tokSel==='short'?3:GOAL[ss.length]}つで優勝）`}</button>`:'<p>ホストが開始するのを待っています…</p>'}
+  ${host?segHTML()+`<button class="btn hot" id="st" ${ss.length<2||(modeSel==='simple'&&ss.length>4)?'disabled':''}>${ss.length<2?'あと1人集まったら開始できる':modeSel==='simple'&&ss.length>4?'シンプル版は4人まで（フルにしてね）':`${ss.length}人で開始（♥${goalOf(modeSel,ss.length,tokSel==='short')}つで優勝）`}</button>`:'<p>ホストが開始するのを待っています…</p>'}
   <button class="btn" id="lv">部屋を出る</button><p class="err" id="err"></p>`;
   if(host){$('#st').onclick=startGame;bindSeg(showRoom)}
   $('#inv').onclick=invite;$('#lv').onclick=leave;
 }
-$('#clist').innerHTML=CARDS.map(x=>`<div class="r">${mini(x.v)}<span><b>${x.e} ${x.n}</b>（${x.c}枚）：${x.t}</span></div>`).join('');
+const fillHelp=()=>{const m=curMode();$('#clist').innerHTML=`<p style="margin:0"><b>${m==='simple'?'シンプル版（8種類・16枚）':'フル版（10種類・21枚）'}</b>のカード</p>`+modeCards(m).map(x=>`<div class="r">${mini(x.v)}<span><b>${x.n}</b>（${cntOf(x.v,m)}枚）：${x.t}</span></div>`).join('')};
 $('#helpClose').onclick=()=>{$('#help').hidden=true};
 /* ---------- 退出 ---------- */
 {
@@ -735,8 +759,8 @@ $('#helpClose').onclick=()=>{$('#help').hidden=true};
   $('#exitNo').onclick=()=>{eo.hidden=true};
   $('#exitYes').onclick=()=>{eo.hidden=true;leave()};
 }
-$('#helpBtn').onclick=()=>{$('#help').hidden=false};
-window.LLtest={CARDS,newGame,play,keep,nextRound,cpuMove,cpuKeep,tgtList,mustCountess,get S(){return S}};
+$('#helpBtn').onclick=()=>{fillHelp();$('#help').hidden=false};
+window.LLtest={cntOf,inMode,CARDS,newGame,play,keep,nextRound,cpuMove,cpuKeep,tgtList,mustCountess,get S(){return S}};
 
 /* ---------- Firebase 接続 ---------- */
 const FB='https://www.gstatic.com/firebasejs/10.12.2/';
@@ -763,7 +787,7 @@ async function connect(){
   return{uid:cred.user.uid,db:makeDb(Fs,f)};
 }
 (async()=>{
-  tokSel=ls.get('llLen')==='short'?'short':'std';
+  tokSel=ls.get('llLen')==='short'?'short':'std';modeSel=ls.get('llMode')==='full'?'full':'simple';
   showHome();
   const home=m=>{if(!code&&!solo)showHome(m)};
   const fail=()=>home('オンラインに接続できませんでした（CPU対戦は遊べます）');
