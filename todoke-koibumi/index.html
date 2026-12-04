@@ -102,6 +102,13 @@ button.hc{cursor:pointer}button.hc:hover{transform:translateY(-3px)}
 .stack .deck .cd:nth-child(2){position:absolute;top:-2px;left:-2px}
 .stack .cnt{font:400 18px "Dela Gothic One",sans-serif;color:var(--ink)}
 .faceup{display:flex;gap:4px;min-height:62px;align-items:center}
+.feed{list-style:none;margin:0;padding:0;display:grid;gap:5px;width:min(520px,100%)}
+.feed li{font-size:13px;font-weight:800;color:var(--mute);background:#0003;border-radius:12px;padding:6px 12px;line-height:1.4}
+.feed li .ar{display:block;padding-left:1em}
+.feed li.now{background:var(--paper);color:var(--dark);font-size:15px;padding:9px 14px;box-shadow:0 4px 0 #0004}
+.feed li.now .ar{font-weight:800}
+.feed li.new{animation:popin .35s cubic-bezier(.3,1.6,.5,1)}
+@media (max-height:720px){.feed li:not(.now):not(:nth-last-child(2)){display:none}}
 .say{max-width:min(520px,100%);background:var(--paper);color:var(--dark);border-radius:16px;padding:10px 16px;font-size:15px;line-height:1.45;font-weight:800;text-align:center;box-shadow:0 4px 0 #0004;position:relative}
 .say:empty{display:none}
 .say.new{animation:popin .35s cubic-bezier(.3,1.6,.5,1)}
@@ -149,7 +156,11 @@ button.hc{cursor:pointer}button.hc:hover{transform:translateY(-3px)}
 <div class="fx" id="fx" hidden></div>
 
 <style>
-.fx{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:15}
+.fx{position:fixed;inset:0;display:grid;place-items:center;z-index:15;background:#14070f66}
+.fx .tap{font-size:11px;color:var(--mute);opacity:.8}
+.fx .l1{font-size:16px;font-weight:800}
+.fx .res{font:400 19px/1.35 "Dela Gothic One",sans-serif;max-width:300px}
+.fx .res.bad{color:#ff8fa8}
 .fx[hidden]{display:none}
 .fx .pane{display:grid;justify-items:center;gap:10px;padding:18px 22px;border-radius:24px;background:#1b0b15f2;box-shadow:0 18px 50px #000a;animation:pop .35s cubic-bezier(.3,1.6,.5,1);max-width:88%;text-align:center}
 .fx .cd{--w:110px;animation:flip .5s ease}
@@ -408,7 +419,9 @@ const cardHTML=(v,cls='',tag='div',attr='')=>{const c=CARDS[v];return `<${tag} c
 const backHTML=(cls='')=>`<div class="cd back2 ${cls}"></div>`;
 const mini=(v,cls='')=>`<span class="mn ${cls}" style="--k:${CARDS[v].col}" title="${CARDS[v].n}"><b>${dn(v)}</b>${CARDS[v].e}</span>`;
 const handHTML=(v,cls='',tag='div',attr='')=>{const c=CARDS[v];return `<${tag} class="hc ${cls}" style="--k:${c.col}" ${attr}><span class="num">${dn(v)}<i>${c.e}</i></span><span class="tx"><b>${c.n}</b><small>${c.s}</small></span></${tag}>`};
-function fxShow(html,ms,c){fx.innerHTML=`<div class="pane" style="--fc:${c||'#fff'}">${html}</div>`;fx.hidden=false;clearTimeout(fx._t);fxBusyUntil=Date.now()+(ms||1500);fx._t=setTimeout(()=>{fx.hidden=true},ms||1500)}
+fx.onclick=()=>{fx.hidden=true;clearTimeout(fx._t);fxBusyUntil=Date.now()};
+const steps=t=>String(t||'').split(' → ');
+function fxShow(html,ms,c){fx.innerHTML=`<div class="pane" style="--fc:${c||'#fff'}">${html}<div class="tap">タップで閉じる</div></div>`;fx.hidden=false;clearTimeout(fx._t);fxBusyUntil=Date.now()+(ms||1500);fx._t=setTimeout(()=>{fx.hidden=true},ms||1500)}
 function flash(t){const e=$('#err');if(e&&!$('#lobby').hidden)e.textContent=t;else fxShow(`<div class="sm">${esc(t)}</div>`,1600)}
 const ERRS={countess:'幼なじみを出さないといけない！',target:'相手を選んでね',guess:'推理するカードを選んでね',nocard:'そのカードは持っていない',phase:'いまは出せない'};
 
@@ -436,7 +449,7 @@ function renderTable(){
     <div class="stack">${G.asideOut?'<div class="cd" style="opacity:.15"></div>':backHTML()}<span>伏せ札</span></div>
     ${(G.faceUp||[]).length?`<div class="stack"><div class="faceup">${G.faceUp.map(v=>mini(v)).join('')}</div><span>はじめに抜いた札</span></div>`:''}
   </div>
-  <div class="say${l&&l.seq===G.seq?' new':''}">${l?esc(l.txt):esc(`ラウンド${G.round}。${G.players[G.turn]?.name||''}の番から`)}</div>
+  <ol class="feed">${(G.log||[]).slice(-3).map((t,k,a)=>`<li class="${k===a.length-1?'now':''}${k===a.length-1&&l&&l.seq===G.seq?' new':''}">${steps(t).map((x,q)=>q?`<span class="ar">→ ${esc(x)}</span>`:esc(x)).join('')}</li>`).join('')}</ol>
   <div class="tools"><button class="tbtn" data-a="tbl">📋 カード表</button><button class="tbtn" data-a="log">📜 ログ</button></div>`;
 }
 const isMyTurn=()=>{const m=meI();return m>=0&&G.turn===m&&(G.phase==='play'||G.phase==='chancellor')&&!G.pend};
@@ -472,7 +485,7 @@ function renderDock(){
   }
   if(!mine){
     const tn=G.players[G.turn]?.name||'';
-    h+=`<div class="turnbar">${esc(tn)}の番…</div>`;
+    h+=`<div class="turnbar">${G.players[G.turn]?.cpu?`💭 ${esc(tn)}が考え中…`:`${esc(tn)}の番…`}</div>`;
     h+=`<div class="hand">${cards.map(v=>handHTML(v)).join('')}</div>`;
     dock.innerHTML=h;return;
   }
@@ -510,8 +523,9 @@ function fxSync(){
   if(l&&l.seq!=null&&l.seq>lastSeen){
     lastSeen=l.seq;
     const outs=(l.out||[]).map(j=>G.players[j]?.name).filter(Boolean);
-    fxShow(`<div class="who">${pn(l.by)}</div>${cardHTML(l.v)}<div class="sm">${esc(l.txt)}</div>`,outs.length?2100:1700,'#fff');
-    d=outs.length?2100:1700;
+    const st=steps(l.txt);
+    fxShow(`${cardHTML(l.v)}<div class="l1">${esc(st[0])}</div>${st.slice(1).map(x=>`<div class="res${/脱落/.test(x)?' bad':''}">→ ${esc(x)}</div>`).join('')}`,outs.length?3600:3000,'#fff');
+    d=outs.length?3600:3000;
   }
   setTimeout(noteFx,d);
   if((G.phase==='roundEnd'||G.phase==='over')&&rrShown!==G.seq){rrShown=G.seq;setTimeout(()=>{if(G&&(G.phase==='roundEnd'||G.phase==='over'))showRR()},d+300)}
@@ -524,7 +538,7 @@ function noteFx(){
   setTimeout(()=>{if(!G||!G.players[n.who])return;const who=pn(n.who);
     const head=n.k==='king'?`🔄 ${who}と交換して、これをもらった`:`🤫 ${who}の手札`;
     const v=n.v;if(v==null)return;
-    fxShow(`<div class="who">あなただけが見ている</div>${cardHTML(v)}<div class="sm">${head}</div>`,2200,'#fff')},wait);
+    fxShow(`<div class="who">あなただけが見ている</div>${cardHTML(v)}<div class="l1">${head}</div>`,3200,'#fff')},wait);
 }
 
 /* ---------- シート ---------- */
@@ -585,8 +599,11 @@ function soloStep(){
   clearTimeout(cpuT);
   const p=S.players[S.turn];
   if((S.phase==='play'||S.phase==='chancellor')&&p.cpu){
-    const wait=S.phase==='chancellor'?1100:Math.max(1300,fxBusyUntil-Date.now()+500)+rnd(700);
-    cpuT=setTimeout(()=>{if(!solo||S!==G)return;try{S.phase==='chancellor'?keep(S,cpuKeep(S)):play(S,cpuMove(S,S.turn))}catch(e){console.error('cpu',e)}soloStep()},wait);
+    const readyAt=Date.now()+(S.phase==='chancellor'?1400:1800+rnd(700));
+    const tick=()=>{if(!solo||S!==G)return;
+      if(Date.now()<Math.max(readyAt,fxBusyUntil+900)||!$('#rrOv').hidden){cpuT=setTimeout(tick,200);return}
+      try{S.phase==='chancellor'?keep(S,cpuKeep(S)):play(S,cpuMove(S,S.turn))}catch(e){console.error('cpu',e)}soloStep()};
+    cpuT=setTimeout(tick,200);
   }
 }
 function startSolo(n){
@@ -656,6 +673,7 @@ function applyState(ng){
   const prev=G;G=ng;
   if(G.phase==='lobby'){showRoom();opps.innerHTML='';table.innerHTML='';dock.hidden=true;$('#rrOv').hidden=true;return}
   $('#lobby').hidden=true;
+  if(G.phase!=='roundEnd'&&G.phase!=='over')$('#rrOv').hidden=true;
   if(prev&&prev.seq!==G.seq)sel=null;
   if(prev&&prev.gid!==G.gid){seenOut={};rrShown=-1}
   subHand();renderAll();fxSync();
