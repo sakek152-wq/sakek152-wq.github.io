@@ -24,8 +24,9 @@ button{cursor:pointer;border:0;background:none}
 button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .disp,h2{font-family:"Dela Gothic One",system-ui,sans-serif;font-weight:400;line-height:1.05;margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.home{justify-self:start;color:var(--mute);font-size:14px;font-weight:800;text-decoration:none;padding:6px 0}
-.home:hover{color:var(--ink)}
+.home{position:fixed;top:max(env(safe-area-inset-top),10px);left:max(env(safe-area-inset-left),10px);z-index:40;display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:800;text-decoration:none;box-shadow:0 4px 14px #0007}
+.home:hover{filter:brightness(1.1)}
+#lobby{padding-top:66px}
 </style></head><body>
 
 <style>
@@ -48,15 +49,22 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .mn{display:inline-flex;align-items:center;gap:3px;height:28px;padding:0 7px 0 0;border-radius:7px;background:var(--paper);color:var(--dark);font-size:14px;box-shadow:0 2px 0 #0004;flex:none;overflow:hidden}
 .mn b{display:grid;place-items:center;align-self:stretch;min-width:22px;background:var(--k);color:#fff;font:400 14px "Dela Gothic One",sans-serif}
 /* 手札カード：横長で効果が読める */
-.hc{position:relative;display:grid;grid-template-columns:42px minmax(0,1fr);align-items:stretch;min-height:86px;border-radius:14px;background:var(--paper);color:var(--dark);text-align:left;overflow:hidden;box-shadow:0 4px 0 #0005;transition:transform .15s}
-.hc .num{display:grid;place-content:center;justify-items:center;gap:2px;background:var(--k);color:#fff;font:400 28px/1 "Dela Gothic One",sans-serif;text-shadow:0 2px 0 #0003}
-.hc .num i{font-style:normal;font-size:16px;text-shadow:none}
-.hc .tx{display:grid;align-content:center;gap:3px;padding:8px 9px}
-.hc .tx b{font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hc .tx small{font-size:12.5px;font-weight:800;color:#6b4a5b;line-height:1.3}
-button.hc{cursor:pointer}button.hc:hover{transform:translateY(-3px)}
-.hc.sel{transform:translateY(-4px);box-shadow:0 0 0 4px var(--acc),0 8px 0 #0005}
-.hc.in{animation:dealin .45s cubic-bezier(.3,1.4,.5,1)}
+.hc{--h:clamp(128px,21dvh,176px);position:relative;flex:none;height:var(--h);width:calc(var(--h)*.74);display:grid;grid-template-rows:auto 1fr;border-radius:14px;background:var(--paper);color:var(--dark);text-align:center;overflow:hidden;box-shadow:0 6px 14px #0007,inset 0 0 0 2px #0001;transition:transform .18s;transform-origin:50% 120%}
+.hc .num{display:flex;align-items:center;justify-content:space-between;padding:4px 10px;background:var(--k);color:#fff;font:400 calc(var(--h)*.2)/1 "Dela Gothic One",sans-serif;text-shadow:0 2px 0 #0003}
+.hc .num i{font-style:normal;font-size:calc(var(--h)*.15);text-shadow:none}
+.hc .tx{display:grid;align-content:center;gap:6px;padding:6px 8px}
+.hc .tx b{font-size:calc(var(--h)*.11);line-height:1.15;white-space:nowrap}
+.hc .tx small{font-size:12px;font-weight:800;color:#6b4a5b;line-height:1.3}
+button.hc{cursor:pointer}
+.hand .hc:nth-child(1):not(:last-child){transform:rotate(-6deg) translateX(10px)}
+.hand .hc:nth-child(2):last-child{transform:rotate(6deg) translateX(-10px)}
+.hand.three .hc:nth-child(1){transform:rotate(-9deg) translateX(18px)}.hand.three .hc:nth-child(2){transform:translateY(-6px)}.hand.three .hc:nth-child(3){transform:rotate(9deg) translateX(-18px)}
+.hand .hc.sel{transform:translateY(-16px) rotate(0)!important;box-shadow:0 0 0 4px var(--acc),0 12px 18px #0008;z-index:2}
+.hand button.hc:not(.sel):hover{filter:brightness(1.05)}
+.hc.in{animation:drawin .6s cubic-bezier(.3,1.3,.5,1)}
+@keyframes drawin{from{transform:translate(-40px,-160px) rotate(-25deg) scale(.6);opacity:0}}
+.hc .newb{position:absolute;top:calc(var(--h)*.24);right:4px;background:var(--gold);color:#3a1f30;font-size:11px;font-weight:800;padding:1px 6px;border-radius:999px;transform:rotate(8deg)}
+.handlbl{font-size:12px;font-weight:800;color:var(--mute);text-align:center;margin-top:-2px}
 .turnbar{font:400 17px/1.2 "Dela Gothic One",sans-serif;padding:8px 12px;border-radius:12px;background:#0003;color:var(--mute)}
 .turnbar.me{background:var(--acc);color:#fff;animation:glow 1.6s ease-in-out infinite alternate}
 @keyframes glow{to{box-shadow:0 0 18px #ff5d8f99}}
@@ -87,14 +95,17 @@ button.hc{cursor:pointer}button.hc:hover{transform:translateY(-3px)}
 .op.out{opacity:.45}
 .op.out.just{animation:shake .6s}
 @keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}}
-.hb{display:flex;gap:3px;position:absolute;right:10px;bottom:8px}
-.hb i{width:16px;height:22px;border-radius:4px;background:repeating-linear-gradient(45deg,var(--acc2) 0 3px,#c33a66 3px 6px);box-shadow:inset 0 0 0 1px #fff4}
+.hb{display:flex;position:absolute;right:10px;bottom:6px;align-items:flex-end}
+.hb i{width:24px;height:34px;border-radius:5px;background:repeating-linear-gradient(45deg,var(--acc2) 0 4px,#c33a66 4px 8px);box-shadow:0 2px 4px #0006,inset 0 0 0 2px #fff5;display:grid;place-items:center;font-style:normal;font-size:12px}
+.hb i::after{content:"💌"}
+.hb i:nth-child(1):not(:last-child){transform:rotate(-8deg) translateX(4px)}.hb i:nth-child(2){transform:rotate(8deg) translateX(-4px)}
+.op{padding-right:64px!important}
 </style>
   <section class="opps" id="opps" aria-label="ほかのプレイヤー"></section>
 
 <style>
 .table{min-height:0;display:grid;align-content:safe center;justify-items:center;gap:10px;padding:8px 4px 4px;overflow:auto}
-@media (max-height:780px){.table{gap:6px}.stack .cd{--w:46px}.say{padding:7px 12px;font-size:14px}.tbtn{min-height:30px}.hc{min-height:76px}.hc .num{font-size:28px}}
+@media (max-height:780px){.table{gap:6px}.stack .cd{--w:46px}.say{padding:7px 12px;font-size:14px}.tbtn{min-height:30px}}
 .opps.many .op{padding:6px 8px;gap:3px}.opps.many .disc{min-height:26px}.opps.many .mn{height:26px;font-size:12px}.opps.many .mn b{min-width:19px;font-size:12px}
 .pile{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;justify-content:center}
 .stack{display:grid;justify-items:center;gap:4px;font-size:12px;font-weight:800;color:var(--mute)}
@@ -130,7 +141,7 @@ button.hc{cursor:pointer}button.hc:hover{transform:translateY(-3px)}
 .sub:empty{display:none}
 .memo{font-size:12px;font-weight:800;background:#0003;border-radius:10px;padding:5px 10px;color:var(--gold)}
 .memo:empty{display:none}
-.hand{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.hand{display:flex;justify-content:center;align-items:flex-end;padding:14px 0 2px;min-height:calc(clamp(128px,21dvh,176px) + 16px)}
 .hand .cd{--w:clamp(72px,min(24vw,14dvh),100px)}
 .hand button.cd{cursor:pointer}
 .hand button.cd:hover{transform:translateY(-4px)}
@@ -420,8 +431,8 @@ const myNotes=()=>solo?(S.notes[uid]||[]):(H&&H.notes)||[];
 const cardHTML=(v,cls='',tag='div',attr='')=>{const c=CARDS[v];return `<${tag} class="cd ${cls}" style="--k:${c.col}" ${attr}><b>${dn(v)}</b><i>${c.e}</i><span>${c.n}</span></${tag}>`};
 const backHTML=(cls='')=>`<div class="cd back2 ${cls}"></div>`;
 const mini=(v,cls='')=>`<span class="mn ${cls}" style="--k:${CARDS[v].col}" title="${CARDS[v].n}"><b>${dn(v)}</b>${CARDS[v].e}</span>`;
-const handHTML=(v,cls='',tag='div',attr='')=>{const c=CARDS[v];return `<${tag} class="hc ${cls}" style="--k:${c.col}" ${attr}><span class="num">${dn(v)}<i>${c.e}</i></span><span class="tx"><b>${c.n}</b><small>${c.s}</small></span></${tag}>`};
-fx.onclick=()=>{fx.hidden=true;clearTimeout(fx._t);fxBusyUntil=Date.now()};
+const handHTML=(v,cls='',tag='div',attr='')=>{const c=CARDS[v];return `<${tag} class="hc ${cls}" style="--k:${c.col}" ${attr}><span class="num">${dn(v)}<i>${c.e}</i></span><span class="tx"><b>${c.n}</b><small>${c.s}</small></span>${/\bin\b/.test(cls)?'<span class="newb">引いた！</span>':''}</${tag}>`};
+fx.onclick=()=>{fx.hidden=true;clearTimeout(fx._t);fxBusyUntil=Date.now();if(G&&G.players)setTimeout(renderDock,60)};
 const steps=t=>String(t||'').split(' → ');
 function fxShow(html,ms,c){fx.innerHTML=`<div class="pane" style="--fc:${c||'#fff'}">${html}<div class="tap">タップで閉じる</div></div>`;fx.hidden=false;clearTimeout(fx._t);fxBusyUntil=Date.now()+(ms||1500);fx._t=setTimeout(()=>{fx.hidden=true},ms||1500)}
 function flash(t){const e=$('#err');if(e&&!$('#lobby').hidden)e.textContent=t;else fxShow(`<div class="sm">${esc(t)}</div>`,1600)}
@@ -462,6 +473,17 @@ function memoText(){
   if(n.k==='king')return `🤫 ${who}は「${dn(n.gave)} ${CARDS[n.gave].n}」を持っている（転校生で交換）`;
   return `🤫 ${who}の手札は「${dn(n.v)} ${CARDS[n.v].n}」だった（${how}）`;
 }
+let drawShown=-1,holdT=null,notePending=false,holdSeq=-1,holdStart=0;
+function holdDraw(cards){
+  if(!cards||cards.length<2||G.phase!=='play'||!isMyTurn())return false;
+  const l=G.last;if(l&&l.by===meI()&&l.seq===G.seq)return false;
+  if(drawShown===G.seq)return false;
+  if(holdSeq!==G.seq){holdSeq=G.seq;holdStart=Date.now()}
+  if(Date.now()-holdStart>9000)return false;
+  const until=fxBusyUntil+300;
+  if(Date.now()<until||notePending||!fx.hidden){clearTimeout(holdT);holdT=setTimeout(renderDock,Math.max(250,until-Date.now()));return true}
+  return false;
+}
 function renderDock(){
   const m=meI();
   if(m<0){dock.hidden=false;dock.innerHTML='<div class="hd">観戦中</div>';return}
@@ -481,18 +503,24 @@ function renderDock(){
   const mine=isMyTurn();
   if(G.phase==='chancellor'&&mine){
     h+=`<div class="turnbar me">図書委員：残す1枚をタップ</div><p class="sub">選ばなかったカードは山札の下に戻る</p>`;
-    h+=`<div class="hand">${cards.map((v,q)=>handHTML(v,`${sel&&sel.q===q?'sel':''}${q>0?' in':''}`,'button',`data-a="pick" data-q="${q}" aria-label="${CARDS[v].n}"`)).join('')}</div>`;
+    h+=`<div class="hand three">${cards.map((v,q)=>handHTML(v,`${sel&&sel.q===q?'sel':''}`,'button',`data-a="pick" data-q="${q}" aria-label="${CARDS[v].n}"`)).join('')}</div>`;
     h+=`<button class="btn hot" data-a="keep" ${sel?'':'disabled'}>${sel?`「${CARDS[cards[sel.q]].n}」を残す`:'カードを選んでね'}</button>`;
     dock.innerHTML=h;return;
   }
   if(!mine){
     const tn=G.players[G.turn]?.name||'';
     h+=`<div class="turnbar">${G.players[G.turn]?.cpu?`💭 ${esc(tn)}が考え中…`:`${esc(tn)}の番…`}</div>`;
-    h+=`<div class="hand">${cards.map(v=>handHTML(v)).join('')}</div>`;
+    h+=`<div class="hand">${cards.map(v=>handHTML(v)).join('')}</div><div class="handlbl">あなたの手札</div>`;
     dock.innerHTML=h;return;
   }
-  h+=`<div class="turnbar me">あなたの番！ 出すカードをタップ</div>`;
-  h+=`<div class="hand">${cards.map((v,q)=>handHTML(v,`${sel&&sel.q===q?'sel':''}${q===cards.length-1&&cards.length===2?' in':''}`,'button',`data-a="pick" data-q="${q}" aria-label="${CARDS[v].n}を選ぶ"`)).join('')}</div>`;
+  if(holdDraw(cards)){
+    h+=`<div class="turnbar">${G.last?esc(G.players[G.last.by]?.name||'')+'の処理を見ています…':'もうすぐあなたの番'}</div>`;
+    h+=`<div class="hand">${handHTML(cards[0])}</div><div class="handlbl">あなたの手札（このあと山札から1枚引く）</div>`;
+    dock.innerHTML=h;return;
+  }
+  const fresh=drawShown!==G.seq;drawShown=G.seq;
+  h+=`<div class="turnbar me">あなたの番！ 1枚引いた。出すカードをタップ</div>`;
+  h+=`<div class="hand">${cards.map((v,q)=>handHTML(v,`${sel&&sel.q===q?'sel':''}${fresh&&q===cards.length-1&&cards.length===2?' in':''}`,'button',`data-a="pick" data-q="${q}" aria-label="${CARDS[v].n}を選ぶ"`)).join('')}</div><div class="handlbl">あなたの手札</div>`;
   if(sel){
     const v=cards[sel.q],c=CARDS[v];
     if(v!==1)h+=`<p class="sub">${c.t}</p>`;
@@ -529,17 +557,18 @@ function fxSync(){
     fxShow(`${cardHTML(l.v)}<div class="l1">${esc(st[0])}</div>${st.slice(1).map(x=>`<div class="res${/脱落/.test(x)?' bad':''}">→ ${esc(x)}</div>`).join('')}`,outs.length?3600:3000,'#fff');
     d=outs.length?3600:3000;
   }
+  {const ns=myNotes(),n=ns[ns.length-1];if(n&&n.seq>lastNote)notePending=true}
   setTimeout(noteFx,d);
   if((G.phase==='roundEnd'||G.phase==='over')&&rrShown!==G.seq){rrShown=G.seq;setTimeout(()=>{if(G&&(G.phase==='roundEnd'||G.phase==='over'))showRR()},d+300)}
 }
 function noteFx(){
   if(!G||!G.players)return;
-  const ns=myNotes(),n=ns[ns.length-1];if(!n||n.seq<=lastNote)return;
+  const ns=myNotes(),n=ns[ns.length-1];if(!n||n.seq<=lastNote){notePending=false;return}
   lastNote=n.seq;
   const wait=Math.max(0,fxBusyUntil-Date.now());
-  setTimeout(()=>{if(!G||!G.players[n.who])return;const who=pn(n.who);
+  setTimeout(()=>{notePending=false;if(!G||!G.players[n.who])return;const who=pn(n.who);
     const head=n.k==='king'?`🔄 ${who}と交換して、これをもらった`:`🤫 ${who}の手札`;
-    const v=n.v;if(v==null)return;
+    notePending=false;const v=n.v;if(v==null)return;
     fxShow(`<div class="who">あなただけが見ている</div>${cardHTML(v)}<div class="l1">${head}</div>`,3200,'#fff')},wait);
 }
 
@@ -597,7 +626,7 @@ async function act(o){
 /* ---------- CPU対戦 ---------- */
 function soloStep(){
   if(!solo)return;
-  G=S;renderAll();fxSync();
+  G=S;fxSync();renderAll();
   clearTimeout(cpuT);
   const p=S.players[S.turn];
   if((S.phase==='play'||S.phase==='chancellor')&&p.cpu){
@@ -678,7 +707,7 @@ function applyState(ng){
   if(G.phase!=='roundEnd'&&G.phase!=='over')$('#rrOv').hidden=true;
   if(prev&&prev.seq!==G.seq)sel=null;
   if(prev&&prev.gid!==G.gid){seenOut={};rrShown=-1}
-  subHand();renderAll();fxSync();
+  subHand();fxSync();renderAll();
   if(G.pend&&G.pend.n===G.seq)resolve();
 }
 
@@ -734,7 +763,7 @@ function showHome(msg){
   $('#lobby').hidden=false;
   const keep=$('#nm')?.value,off=online?'':'disabled';
   card.innerHTML=`<h2>とどけ恋文</h2><p>手札は1枚。引いて、出して、推理して。最後まで恋文を守りぬけ（2〜6人）。</p>
-  <a class="home" href="../">← ゲーム一覧へ</a>
+  <a class="home" href="../">← ゲーム一覧</a>
   <label class="field">ニックネーム<input class="inp" id="nm" maxlength="8" autocomplete="nickname"></label>
   <button class="btn hot" id="mk" ${off}>部屋をつくる</button>
   <div class="or">友だちの部屋に入る</div>
