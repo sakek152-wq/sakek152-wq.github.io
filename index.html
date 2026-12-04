@@ -56,6 +56,13 @@ h1{font:400 clamp(32px,7vw,52px)/1.05 "Dela Gothic One",system-ui,sans-serif;mar
 .a2 .g i.x{background:#111;box-shadow:0 0 0 2px #e5484d}
 .a2 .g i.r{box-shadow:inset 0 0 0 3px #34b37a,0 3px 0 #d8ccb4}
 .a2 .hint{position:absolute;left:10%;bottom:16%;background:#ff7a59;color:#2a0d05;font:400 18px/1 "Dela Gothic One",sans-serif;padding:8px 12px;border-radius:12px;transform:rotate(-4deg)}
+/* こころものさしの箱絵 */
+.a3{background:#fbf3e4}
+.a3 .ln{position:absolute;left:5%;right:5%;top:46%;height:3px;border-radius:3px;background:#d9453b}
+.a3 .c{position:absolute;top:calc(46% - 27px);width:46px;height:54px;border-radius:10px;background:#fffaf0;box-shadow:0 0 0 3px var(--k),0 4px 0 #e2d3b6;display:grid;place-items:center;font:400 21px "Dela Gothic One",sans-serif;color:#2b2420}
+.a3 .q{background:repeating-linear-gradient(45deg,var(--k) 0 4px,#fff8 4px 8px);animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.a3 .say{position:absolute;bottom:14%;background:#2b2420;color:#fff;font-size:14px;font-weight:800;padding:6px 10px;border-radius:12px;white-space:nowrap}
 </style>
   <div class="shelf">
     <a class="box" href="/tsuribashi-doubt/" style="--c:#ff6b3d">
@@ -78,6 +85,16 @@ h1{font:400 clamp(32px,7vw,52px)/1.05 "Dela Gothic One",system-ui,sans-serif;mar
       </div>
       <div class="info"><h2>ふたりスパイ</h2><p>ふたりで協力する言葉あてゲーム。ひと言のヒントで、相手に15人の仲間を見つけてもらおう。</p>
         <div class="tags"><span>2人</span><span>協力</span><span>言葉あて</span></div>
+        <span class="play">遊ぶ →</span></div>
+    </a>
+    <a class="box" href="/kokoro-monosashi/" style="--c:#d9453b">
+      <div class="art a3" aria-hidden="true">
+        <div class="ln"></div>
+        <div class="c" style="left:9%;--k:#2e86de">8</div><div class="c" style="left:29%;--k:#e0a100">27</div><div class="c" style="left:49%;--k:#3a9e5c">61</div><div class="c q" style="left:72%;--k:#e4572e"></div>
+        <div class="say" style="left:8%">「ゴーヤ」</div><div class="say" style="right:7%">「焼肉」？</div>
+      </div>
+      <div class="info"><h2>こころものさし</h2><p>1〜100の秘密の数字を、お題に沿ったたとえで伝え合って、みんなで小さい順に並べる協力ゲーム。</p>
+        <div class="tags"><span>2〜10人</span><span>協力</span><span>価値観</span></div>
         <span class="play">遊ぶ →</span></div>
     </a>
   </div>
