@@ -54,6 +54,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
     <a class="back" href="../" aria-label="ゲーム一覧に戻る" title="ゲーム一覧">←</a>
     <div class="brand disp">こころものさし</div>
     <span class="pill" id="roomPill" hidden>合言葉 <b id="roomCode"></b></span>
+    <button class="pill" id="exitBtn" hidden style="flex:none;white-space:nowrap;cursor:pointer">退出</button>
     <button class="icon" id="helpBtn" aria-label="ルールを見る">?</button>
   </header>
   <div class="bar" id="bar" hidden></div>
@@ -145,6 +146,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 </style>
 <div class="ov" id="lobby"><div class="card" id="lobbyCard"><h2>こころものさし</h2><p>読み込み中…</p></div></div>
 <div class="ov" id="revOv" hidden><div class="card wide" id="revCard"></div></div>
+<div class="ov" id="exitOv" hidden><div class="card">
+  <h2>部屋を出る？</h2>
+  <p id="exitMsg"></p>
+  <div class="row"><button class="btn" id="exitNo">やめる</button><button class="btn hot" id="exitYes">部屋を出る</button></div>
+</div></div>
 <div class="ov" id="help" hidden><div class="card">
   <h2>ルール</h2>
   <ol class="rules">
@@ -410,6 +416,20 @@ function showRoom(){
   <button class="btn" id="lv">部屋を出る</button><p class="err" id="err"></p>`;
   if(host)$('#st').onclick=startGame;
   $('#inv').onclick=invite;$('#lv').onclick=leave;
+}
+/* ---------- 退出 ---------- */
+{
+  const pill=$('#roomPill'),eb=$('#exitBtn'),eo=$('#exitOv');
+  const sync=()=>{eb.hidden=pill.hidden;if(pill.hidden)eo.hidden=true};
+  new MutationObserver(sync).observe(pill,{attributes:true,attributeFilter:['hidden']});sync();
+  eb.onclick=()=>{
+    const isSolo=false,mid=G&&G.phase&&G.phase!=='lobby'&&G.phase!=='over';
+    $('#exitMsg').textContent=isSolo?'CPU対戦をやめてホームに戻ります。':mid?'ゲームの途中です。抜けると、残った人は続けられなくなるかもしれません。合言葉を入れればまた入れます。':'合言葉を入れればまた入れます。';
+    eo.querySelector('h2').textContent=isSolo?'CPU対戦をやめる？':'部屋を出る？';$('#exitYes').textContent=isSolo?'やめる':'部屋を出る';$('#exitNo').textContent='戻る';
+    eo.hidden=false;
+  };
+  $('#exitNo').onclick=()=>{eo.hidden=true};
+  $('#exitYes').onclick=()=>{eo.hidden=true;leave()};
 }
 $('#helpBtn').onclick=()=>{$('#help').hidden=false};
 $('#helpClose').onclick=()=>{$('#help').hidden=true};
