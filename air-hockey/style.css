@@ -1,0 +1,67 @@
+/* エアホッケー：画面のスタイル
+   保管庫の「夜の棚」の墨色を引き継ぎ、ゲームセンターらしくネオンを足す */
+:root{color-scheme:dark;--bg:#07080d;--ink:#f4efe4;--mute:#a8a2b6;--line:#2e2a3a;--p0:#ff6b3d;--p1:#38c7ff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;font:16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+#field{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#cv{position:absolute;left:0;top:0;display:block}
+
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+.round{position:fixed;z-index:5;width:44px;height:44px;border-radius:50%;background:#1b1d29e6;color:var(--ink);
+  display:grid;place-items:center;box-shadow:0 0 0 1px var(--line),0 6px 16px #0008}
+/* 一時停止ボタン：縦画面は左端の中央（センターライン上）、横画面は上端の中央 */
+#pauseBtn{left:calc(env(safe-area-inset-left) + 6px);top:50%;translate:0 -50%}
+body.land #pauseBtn{left:50%;top:calc(env(safe-area-inset-top) + 6px);translate:-50% 0}
+#pauseBtn[hidden]{display:none}
+
+.sheet{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 50% -10%,#2a2440cc,transparent 60%),#07080dd9;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);overflow:auto;touch-action:pan-y}
+.sheet[hidden]{display:none}
+.sheet.clear{background:none;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none}
+.card{width:min(380px,100%);background:#14121bf2;border-radius:24px;padding:22px 22px 18px;box-shadow:0 0 0 1px var(--line),0 24px 60px #000c;display:grid;gap:12px;text-align:center}
+.card.small{width:min(300px,100%)}
+.back{justify-self:start;color:var(--mute);font-size:14px;text-decoration:none;padding:4px 2px}
+h1{font:400 34px/1.1 "Dela Gothic One",system-ui,sans-serif;margin:0}
+h2{font:400 24px/1.2 "Dela Gothic One",system-ui,sans-serif;margin:0 0 4px}
+.lead{margin:0;color:var(--mute);font-size:14px}
+.rules{margin:0;padding:12px 14px 12px 2.2em;text-align:left;background:#0c0b12;border-radius:14px;color:var(--mute);font-size:14px;display:grid;gap:2px}
+.rules b{color:var(--ink)}
+.big{min-height:54px;border-radius:16px;font-weight:800;font-size:18px;color:#16120c;
+  background:linear-gradient(90deg,var(--p0),#ffb03d);box-shadow:0 8px 24px #ff6b3d55}
+.big:active{transform:scale(.98)}
+.ghost{min-height:46px;border-radius:14px;background:#1e1b28;box-shadow:0 0 0 1px var(--line);font-weight:800}
+.row{display:flex;justify-content:center;gap:8px}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;background:#1e1b28;box-shadow:0 0 0 1px var(--line);font-size:14px;font-weight:800;color:var(--mute)}
+.tip{margin:0;font-size:12px;color:var(--mute)}
+
+/* 試合後のボタン：盤面の中央、センターライン上 */
+.btns{pointer-events:auto;display:flex;gap:10px;background:#14121bee;padding:10px;border-radius:20px;box-shadow:0 0 0 1px var(--line),0 12px 30px #000c}
+.btns .big{padding:0 22px}.btns .ghost{padding:0 16px}
+
+/* メニューのロゴ（盤面のミニチュア） */
+.logo{position:relative;height:120px;border-radius:18px;margin:2px 0;
+  background:linear-gradient(#0b1a24,#1d1214);box-shadow:inset 0 0 0 3px #1b1d29,inset 0 2px 0 3px var(--p1),inset 0 -2px 0 3px var(--p0);overflow:hidden}
+.logo::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:#f4efe430}
+.logo i{position:absolute;border-radius:50%}
+.logo .pk{width:22px;height:22px;background:#f4efe4;box-shadow:0 0 14px #fff;left:46%;top:40%;animation:pk 2.4s ease-in-out infinite}
+.logo .pd{width:36px;height:36px;box-shadow:0 0 16px currentColor}
+.logo .pd.a{color:var(--p0);background:var(--p0);left:22%;bottom:10px;animation:pa 2.4s ease-in-out infinite}
+.logo .pd.b{color:var(--p1);background:var(--p1);right:24%;top:10px;animation:pb 2.4s ease-in-out infinite}
+@keyframes pk{0%,100%{left:30%;top:62%}50%{left:62%;top:14%}}
+@keyframes pa{0%,100%{left:22%}50%{left:40%}}
+@keyframes pb{0%,100%{right:46%}50%{right:24%}}
+/* 横画面（背の低い画面）：メニューを2列にして、スタートボタンが画面内に収まるように */
+@media (orientation:landscape) and (max-height:560px){
+  .card{width:min(640px,100%);grid-template-columns:1fr 1fr;column-gap:18px;row-gap:8px;padding:16px 18px;text-align:left}
+  .card>*{grid-column:2}
+  .card .back,.card .logo{grid-column:1}
+  .card .logo{grid-row:2/span 4;height:auto;min-height:150px}
+  .card .back{grid-row:1}
+  .card h1{font-size:28px;grid-row:1}
+  .card .row{justify-content:flex-start}
+  .card.small{width:min(300px,100%);grid-template-columns:1fr;text-align:center}
+  .card.small>*{grid-column:1}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>エアホッケー｜ボードゲーム保管庫</title>
+<meta name="description" content="1台のスマホを2人ではさんで遊ぶエアホッケー。">
+<meta name="theme-color" content="#07080d">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div id="field"><canvas id="cv" aria-label="エアホッケーの盤面"></canvas></div>
+
+<button id="pauseBtn" class="round" aria-label="一時停止" hidden>
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
+</button>
+
+<section id="menu" class="sheet">
+  <div class="card">
+    <a class="back" href="/">← 保管庫へ</a>
+    <div class="logo" aria-hidden="true"><i class="pk"></i><i class="pd a"></i><i class="pd b"></i></div>
+    <h1>エアホッケー</h1>
+    <p class="lead">1台のスマホを2人ではさんで、向かい合って遊ぼう。</p>
+    <ol class="rules">
+      <li>自分の側のパドルを指でドラッグ</li>
+      <li>パックを相手のゴールへ</li>
+      <li>先に<b>5点</b>取ったら勝ち</li>
+    </ol>
+    <button id="startBtn" class="big">対戦スタート</button>
+    <div class="row">
+      <button id="soundBtn" class="chip" aria-pressed="true">🔊 サウンド ON</button>
+    </div>
+    <p class="tip">テーブルに置いて、画面の自動回転はオフがおすすめ</p>
+  </div>
+</section>
+
+<section id="pauseMenu" class="sheet" hidden>
+  <div class="card small">
+    <h2>一時停止</h2>
+    <button id="resumeBtn" class="big">つづける</button>
+    <button id="restartBtn" class="ghost">最初からやり直す</button>
+    <button id="quitBtn" class="ghost">メニューへ</button>
+  </div>
+</section>
+
+<section id="overMenu" class="sheet clear" hidden>
+  <div class="btns">
+    <button id="againBtn" class="big">もう一度</button>
+    <button id="menuBtn" class="ghost">メニュー</button>
+  </div>
+</section>
+
+<script type="module" src="game.js"></script>
+</body></html>
