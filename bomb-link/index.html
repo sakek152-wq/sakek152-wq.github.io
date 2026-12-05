@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BOMB LINK｜ボードゲーム保管庫</title>
+<meta name="description" content="2人で話しながら爆弾を解除する協力ゲーム。">
+<meta name="theme-color" content="#0d0b10">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div id="app">
+  <!-- メニュー（フェーズ1：練習モード） -->
+  <section id="menu" class="screen">
+    <a class="back" href="/">← 保管庫へ</a>
+    <div class="logo"><span>BOMB</span><i></i><span>LINK</span></div>
+    <p class="lead">爆弾は片方の画面に、解除マニュアルはもう片方の画面に。<br>LINEやDiscordで話しながら、2人で爆弾を解除しよう。</p>
+    <div class="cards">
+      <button class="choice" id="soloBtn" type="button"><b>1台で練習</b><span>爆弾とマニュアルを切りかえながら、ルールを覚える</span></button>
+      <button class="choice" id="bombBtn" type="button"><b>2台で練習：爆弾を担当</b><span>もう1台で「マニュアルを担当」を開いてね</span></button>
+      <button class="choice" id="manualBtn" type="button"><b>2台で練習：マニュアルを担当</b><span>相手の話を聞いて、切るワイヤーや押す順番を伝える</span></button>
+    </div>
+    <p class="best" id="best"></p>
+    <p class="tip">サバイバル：解除するたびに次の爆弾が登場。進むほどモジュールが増え、時間が短くなる。</p>
+  </section>
+
+  <!-- プレイ画面 -->
+  <section id="play" class="screen" hidden>
+    <header class="top">
+      <button class="icon" id="quitBtn" type="button" aria-label="やめる">✕</button>
+      <div class="hud"><span class="lv" id="hudLevel"></span><span class="ht" id="hudTime"></span><span class="hs" id="hudStrikes"></span></div>
+      <button class="icon" id="soundBtn" type="button" aria-label="サウンド">🔊</button>
+    </header>
+    <div id="bombView" class="pane"></div>
+    <div id="manualView" class="pane" hidden>
+      <nav class="mtabs" id="mTabs"></nav>
+      <article class="manual" id="mBody"></article>
+    </div>
+    <nav class="tabbar" id="tabbar" hidden>
+      <button type="button" data-tab="bomb" class="on">💣 爆弾</button>
+      <button type="button" data-tab="manual">📖 マニュアル</button>
+    </nav>
+    <div class="count" id="count" hidden></div>
+  </section>
+
+  <!-- 結果 -->
+  <section id="result" class="sheet" hidden>
+    <div class="rcard">
+      <div class="rtitle" id="rTitle"></div>
+      <dl class="stats" id="rStats"></dl>
+      <p class="newbest" id="rBest" hidden></p>
+      <div class="rbtns" id="rBtns"></div>
+    </div>
+  </section>
+</div>
+<script type="module" src="game.js"></script>
+</body></html>
