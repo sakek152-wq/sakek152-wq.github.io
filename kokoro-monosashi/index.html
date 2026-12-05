@@ -473,14 +473,41 @@ const FB='https://www.gstatic.com/firebasejs/10.12.2/';
 function flat(o){const out={};for(const k in o){const v=o[k];if((k==='hints'||k==='out')&&v&&typeof v==='object')for(const j in v)out[k+'.'+j]=v[j];else out[k]=v}return out}
 function makeDb(fs,f){
   const wrap=s=>({id:s.id,exists:s.exists(),data:()=>s.data()});
+  /* 通知が届かないとき（スマホが裏に回ったあとなど）の保険：
+     画面に戻ったら接続を張り直し、開いている間は4秒ごとにサーバーへ直接見に行く */
+  const W=new Set();
+  const sig=x=>{try{return JSON.stringify(x.docs?x.docs.map(d=>[d.id,d.data()]):[x.exists,x.exists?x.data():null])}catch(e){return String(Math.random())}};
+  const watch=(kind,ref,path,cb,err)=>{
+    const w={kind,ref,path,last:null,at:0};
+    w.fire=v=>{w.at=Date.now();const k=sig(v);if(k===w.last)return;w.last=k;cb(v)};
+    W.add(w);
+    const un=kind==='doc'?fs.onSnapshot(ref,s=>w.fire(wrap(s)),err):fs.onSnapshot(ref,q=>w.fire({docs:q.docs.map(wrap)}),err);
+    return()=>{W.delete(w);un()};
+  };
+  const pull=all=>{const lob=document.querySelector('#lobby'),inLobby=lob&&!lob.hidden;
+    W.forEach(w=>{
+      if(w.kind==='col'&&!(all||inLobby&&/\/seats$/.test(w.path)))return;
+      const t0=Date.now();
+      (w.kind==='doc'?fs.getDocFromServer(w.ref).then(s=>wrap(s)):fs.getDocsFromServer(w.ref).then(q=>({docs:q.docs.map(wrap)})))
+        .then(v=>{if(w.at<=t0&&W.has(w))w.fire(v)}).catch(()=>{});
+    })};
+  setInterval(()=>{if(!document.hidden&&W.size)pull(false)},4000);
+  let hidAt=0;
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){hidAt=Date.now();return}
+    if(!W.size)return;
+    const back=()=>pull(true);
+    if(Date.now()-hidAt>1500)fs.disableNetwork(f).then(()=>fs.enableNetwork(f)).then(back,back);else back();
+  });
+  addEventListener('online',()=>{if(W.size)fs.enableNetwork(f).then(()=>pull(true),()=>{})});
   const docRef=path=>{const r=fs.doc(f,path);return{id:r.id,path,
     get:async()=>wrap(await fs.getDoc(r)),
     set:d=>fs.setDoc(r,d),
     update:d=>fs.updateDoc(r,flat(d)),
     delete:()=>fs.deleteDoc(r),
-    onSnapshot:(cb,err)=>fs.onSnapshot(r,s=>cb(wrap(s)),err)}};
+    onSnapshot:(cb,err)=>watch('doc',r,path,cb,err)}};
   const colRef=path=>{const c=fs.collection(f,path);return{path,doc:id=>docRef(path+'/'+id),
-    onSnapshot:(cb,err)=>fs.onSnapshot(c,q=>cb({docs:q.docs.map(wrap)}),err)}};
+    onSnapshot:(cb,err)=>watch('col',c,path,cb,err)}};
   const tx=(path,fn)=>fs.runTransaction(f,async t=>{const r=fs.doc(f,path),x=await t.get(r);const nv=fn(x.exists()?x.data():null);if(nv==null)return false;t.set(r,JSON.parse(JSON.stringify(nv)));return true});
   return{doc:docRef,collection:colRef,tx};
 }
