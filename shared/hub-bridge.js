@@ -4,7 +4,8 @@
      ・ホスト（&make=1）：名前を入れて「部屋をつくる」を押し、できた部屋コードをみんなの部屋に知らせる
      ・ほかの人：招待されたゲームの部屋コード（#CODE）で「参加」を押す
      ・「みんなの部屋へ」ボタンを出す。ホストが次のゲームを選んだら知らせる
-   既存ゲームの中身には触れず、画面のボタン（#nm #mk #cd #jn）を人の代わりに操作するだけ。 */
+   既存ゲームの中身には触れず、画面のボタン（#nm #mk #cd #jn）を人の代わりに操作するだけ。
+   URL に ?hub= が付いていない（直接開いた）ときは「みんなの部屋から遊んでね」の案内を出す。 */
 
 import { byPath } from './games.js';
 
@@ -12,7 +13,10 @@ const q = new URLSearchParams(location.search);
 const hub = (q.get('hub') || '').toUpperCase();
 const game = byPath(location.pathname);
 
-if (/^[A-HJ-NP-Z]{4}$/.test(hub) && game && game.kind === 'classic') run();
+if (game && game.kind === 'classic') {
+  if (/^[A-HJ-NP-Z]{4}$/.test(hub)) run();
+  else import('./ui/room-only.js').then(m => m.showRoomOnly(game.title));   // 直接開いたとき：みんなの部屋へ案内
+}
 
 function run() {
   const $ = s => document.querySelector(s);
@@ -30,7 +34,11 @@ function run() {
     font:800 14px/1.3 "M PLUS Rounded 1c",system-ui,sans-serif;color:#14121b;background:#f4efe4;border-radius:16px;padding:10px 12px 10px 16px;box-shadow:0 10px 30px #000a;max-width:92vw}
     .hubNext button{font:inherit;border:0;border-radius:10px;padding:8px 12px;background:#ff6b3d;color:#16120c;cursor:pointer}
     .hubNext .x{background:none;color:#14121b;padding:8px 6px}
-    .hubBack[hidden]{display:none}`;
+    .hubBack[hidden]{display:none}
+    #inv{display:none!important}
+    .hubCover{position:fixed;inset:0;z-index:9998;display:grid;place-items:center;background:#14121bf2;color:#f4efe4;font:800 16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;text-align:center;padding:24px}
+    .hubCover[hidden]{display:none}
+    .hubCover a{display:inline-block;margin-top:12px;color:#14121b;background:#f4efe4;border-radius:12px;padding:10px 16px;text-decoration:none}`;
   document.head.appendChild(css);
   const back = document.createElement('button');
   back.className = 'hubBack'; back.type = 'button'; back.textContent = '← みんなの部屋へ';
@@ -40,9 +48,19 @@ function run() {
   // ボタンはゲームの「最初の画面」と「部屋の待ち画面」だけに出す（遊んでいる最中は操作の邪魔になるので出さない。
   // 遊んでいる最中は、ゲームの「退出」で最初の画面に戻ると出てくる）
   // ヘッダーの「←」（保管庫のトップへ戻る）は、みんなの部屋へ戻るようにする
+  // 部屋づくり・参加が終わるまでは「準備中」で覆う（CPU戦などの最初の画面は見せない）
+  const cover = document.createElement('div');
+  cover.className = 'hubCover';
+  cover.innerHTML = `<div>${game.title}の部屋に入っています…</div>`;
+  document.body.appendChild(cover);
+  let entered = false;
+  const shown = el => !!(el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
   const tick = () => {
-    const shown = el => !!(el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
-    const hide = !(shown($('#mk')) || shown($('#lv')));
+    const inRoom = shown($('#lv')) || shown($('#st')) || shown($('#exitBtn'));
+    if (inRoom && !entered) { entered = true; cover.hidden = true; }
+    // ゲームの「退出」で最初の画面に戻ったら、そのままみんなの部屋へ
+    if (entered && shown($('#mk')) && !inRoom) { location.href = '/room/#' + hub; return; }
+    const hide = !shown($('#lv'));
     if (back.hidden !== hide) back.hidden = hide;   // 変わったときだけ書く（監視が自分の変更に反応して止まらなくなるのを防ぐ）
     document.querySelectorAll('a[href="../"], a[href="/"]').forEach(a => { a.setAttribute('href', '/room/#' + hub); a.title = 'みんなの部屋へ'; a.setAttribute('aria-label', 'みんなの部屋へ'); });
   };
@@ -81,6 +99,12 @@ function run() {
       press($('#jn'));
       watchNext(target);
     }
+    // しばらくしても部屋に入れなければ、理由を見せて部屋へ戻れるようにする
+    setTimeout(() => {
+      if (entered) return;
+      const why = ($('.err') && $('.err').textContent.trim()) || 'ゲームの部屋に入れませんでした';
+      cover.innerHTML = `<div>${why}<br><a href="/room/#${hub}">← みんなの部屋へ</a></div>`;
+    }, 12000);
   })();
 
   /* ホストが次のゲームを選んだら知らせる */

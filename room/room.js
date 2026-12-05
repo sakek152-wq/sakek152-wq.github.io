@@ -6,7 +6,8 @@
 
 import { connectFirebase } from '../shared/net/firebase.js';
 import { makeRoomApi, CODE_RE } from '../shared/net/room.js';
-import { GAMES, HUB_MAX, byId } from '../shared/games.js';
+import { GAMES, HUB_MAX, byId, players } from '../shared/games.js';
+import { ART } from '../shared/shelf-art.js';
 
 const $ = s => document.querySelector(s);
 const view = $('#view');
@@ -27,6 +28,21 @@ function toast(t) {
   setTimeout(() => d.remove(), 2600);
 }
 
+/* ---------- ゲームの棚（トップページと同じ箱） ---------- */
+function shelf(state) {
+  // state(g) → { label, on }   on=false のときは押せない見た目
+  const genres = [...new Set(GAMES.map(g => g.genre))];
+  return genres.map(gn => `<h3 class="genreH">${esc(gn)}</h3><div class="shelf">${GAMES.filter(g => g.genre === gn).map(g => {
+    const st = state(g);
+    return `<button class="box${st.on ? '' : st.wait ? ' wait' : ' off'}" type="button" data-id="${g.id}" style="--c:${g.color}" ${st.on ? '' : 'aria-disabled="true"'}>
+      ${ART[g.id] || `<div class="art" aria-hidden="true" style="display:grid;place-items:center;font-size:64px;background:#14121b">${g.icon}</div>`}
+      <div class="info"><h2>${esc(g.title)}</h2><p>${esc(g.desc || g.blurb)}</p>
+        <div class="tags"><span>${players(g)}</span>${(g.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div>
+        <span class="play">${esc(st.label)}</span></div>
+    </button>`;
+  }).join('')}</div>`).join('');
+}
+
 /* ---------- 部屋に入る前 ---------- */
 function renderForm(code = '') {
   view.innerHTML = `<div class="panel">
@@ -35,7 +51,8 @@ function renderForm(code = '') {
     <div class="or"><span>または</span></div>
     <div class="join"><input id="cd" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="部屋コード" value="${esc(code)}"><button class="ghost" id="jn">参加</button></div>
     <p class="err" role="status">${esc(msg)}</p>
-  </div>`;
+  </div>
+  <div class="preview">${shelf(() => ({ on: false, label: '部屋に入ると遊べます' }))}</div>`;
   $('#mk').onclick = () => act('create');
   $('#jn').onclick = () => act('join');
   $('#cd').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); };
@@ -108,27 +125,28 @@ function render() {
   const n = room.seats.length, me = room.uid, d = room.data || {};
   const cur = d.current && byId(d.current.game) ? d.current : null;
   const hostName = (room.seats.find(s => s.uid === d.host) || {}).name || 'ホスト';
-  const genres = [...new Set(GAMES.map(g => g.genre))];
   view.innerHTML = `
-    <div class="panel">
-      <div class="code"><div><small>部屋コード</small><b>${esc(room.code)}</b></div><button class="ghost" id="inv">招待リンクを送る</button></div>
+    <section class="bar">
+      <div class="row"><div class="code"><div><small>部屋コード</small><b>${esc(room.code)}</b></div></div>
+        <div class="acts"><button class="ghost" id="inv">招待リンクを送る</button><button class="ghost" id="lv">部屋を出る</button></div></div>
       <ul class="members">${room.seats.map(s => `<li class="${s.uid === me ? 'me' : ''}">${esc(s.name || 'だれか')}${s.uid === d.host ? '<em>ホスト</em>' : ''}</li>`).join('')}</ul>
       <p class="mute" style="margin:0;font-size:13px">${n}人がいます（最大${HUB_MAX}人）</p>
-    </div>
+    </section>
     ${cur ? `<div class="now" style="margin-top:12px"><span>いま遊んでいるゲーム：<b>${esc(byId(cur.game).title)}</b></span><button class="ghost" id="rejoin">参加する</button></div>` : ''}
-    <h2>ゲームを選ぶ</h2>
-    ${room.isHost ? '' : `<p class="hint" style="margin:-4px 0 6px">${esc(hostName)}さん（ホスト）が選ぶと、自動で移動します</p>`}
-    ${genres.map(gn => `<p class="genre">${esc(gn)}</p><div class="games">${GAMES.filter(g => g.genre === gn).map(g => {
-      const ok = n >= g.min && n <= g.max;
-      const range = g.min === g.max ? `${g.min}人` : `${g.min}〜${g.max}人`;
-      return `<button class="game" data-id="${g.id}" style="--c:${g.color}" ${room.isHost && ok ? '' : 'disabled'}>
-        <i>${g.icon}</i><b>${esc(g.title)}</b><span>${esc(g.blurb)}</span><small>${range}${ok ? '' : '（人数が合いません）'}</small></button>`;
-    }).join('')}</div>`).join('')}
-    <button class="ghost leave" id="lv">部屋を出る</button>`;
+    <p class="pickHint">${room.isHost ? '遊びたい箱をタップ。全員がそのゲームへ移動します。' : `${esc(hostName)}さん（ホスト）がゲームを選ぶと、自動で移動します。`}</p>
+    ${shelf(g => {
+      if (n < g.min) return { on: false, label: `あと${g.min - n}人で遊べる` };
+      if (n > g.max) return { on: false, label: `${g.max}人まで` };
+      if (!room.isHost) return { on: false, wait: true, label: 'ホストが選びます' };
+      return { on: true, label: '遊ぶ →' };
+    })}`;
   $('#inv').onclick = share;
   $('#lv').onclick = leave;
   if ($('#rejoin')) $('#rejoin').onclick = () => go(cur);
-  view.querySelectorAll('.game').forEach(b => b.onclick = () => pick(b.dataset.id));
+  view.querySelectorAll('.box').forEach(b => b.onclick = () => {
+    if (b.classList.contains('off') || b.classList.contains('wait')) { if (!room.isHost && b.classList.contains('wait')) toast('ゲームはホストが選びます'); return; }
+    pick(b.dataset.id);
+  });
 }
 
 async function share() {

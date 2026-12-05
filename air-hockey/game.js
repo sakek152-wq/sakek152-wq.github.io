@@ -286,9 +286,12 @@ loop.start(); loop.pause();   // メニューの裏で盤面を表示してお�
     mode = 'lobby'; hideSheets(); loop.pause();
     $('#menuBtn').textContent = 'みんなの部屋へ'; $('#quitBtn').textContent = 'みんなの部屋へ';
     lobby.joinHub(hub);
-  } else {
+  } else if (TESTING) {
+    // 動作試験用（?mocknet）だけは、ここから直接対戦できる
     if (/^[A-HJ-NP-Z]{4}$/.test(hc)) openOnline(hc);
-    if (!TESTING) lobby.resume().then(ok => { if (ok) { mode = 'lobby'; hideSheets(); } });
+  } else {
+    // ゲームは「みんなの部屋」から選ぶ形に統一：直接開いたときは部屋へ案内する
+    import('../shared/ui/room-only.js').then(m => m.showRoomOnly('エアホッケー'));
   }
 }
 
