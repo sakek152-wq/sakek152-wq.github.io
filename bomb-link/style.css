@@ -70,8 +70,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .wires{display:grid;gap:6px}
 .wire{display:grid;grid-template-columns:26px 1fr 14px;align-items:center;gap:8px;height:48px;background:none;padding:0}
 .wire .no{font-weight:800;color:var(--mute);text-align:right}
-.wire .cable{position:relative;height:16px;border-radius:8px;background:var(--k);box-shadow:inset 0 -4px 0 #0004,inset 0 3px 0 #ffffff40,0 3px 6px #0008}
-.wire .cable em{position:absolute;right:10px;top:50%;translate:0 -50%;font-style:normal;font-size:10px;font-weight:800;color:#000a;mix-blend-mode:normal}
+.wire .cable{position:relative;height:16px;border-radius:8px;background:var(--k);box-shadow:inset 0 -4px 0 #0004,inset 0 3px 0 #ffffff40,0 0 0 1.5px #ffffff3a,0 3px 6px #0008}
+.wire .cable em{position:absolute;right:8px;top:50%;translate:0 -50%;font-style:normal;font-size:11px;line-height:1.3;font-weight:800;color:#141216;background:#f1ece0e6;border-radius:6px;padding:0 5px}
 .wire .post{width:14px;height:24px;border-radius:4px;background:#5d5866}
 .wire.cut .cable{background:linear-gradient(90deg,var(--k) 0 44%,transparent 44% 56%,var(--k) 56%);box-shadow:none;opacity:.55}
 .wire:not(:disabled):active .cable{transform:scaleY(1.3)}
@@ -146,4 +146,27 @@ body.strike{animation:redflash .45s}
 .big{min-height:52px;border-radius:14px;font-weight:800;font-size:17px;color:#1a0a06;background:linear-gradient(90deg,var(--warn),var(--amber))}
 .ghost{min-height:46px;border-radius:12px;background:#0d0b10;box-shadow:0 0 0 1px var(--line);font-weight:800}
 body.boom .rcard{animation:shake .5s}
+/* オンライン：役割 */
+.logo.small{font-size:28px;margin:10px 0 0}
+.rh{text-align:center;font:400 24px/1.2 "Dela Gothic One",sans-serif;margin:14px 0 4px}
+.rolecards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.rolecard{display:grid;justify-items:center;text-align:center;gap:4px;background:var(--panel);border-radius:18px;padding:16px 10px;box-shadow:0 0 0 1px var(--line)}
+.rolecard .ri{font-size:38px}.rolecard b{font-size:17px}
+.rolecard .who{font-weight:800;font-size:18px;color:var(--amber);min-height:1.5em}
+.rolecard small{color:var(--mute);font-size:12px;line-height:1.5}
+.bombrole{box-shadow:0 0 0 1px #5a2420,inset 0 0 30px #ff4d3d22}
+.who.me::after{content:"（あなた）";font-size:11px;color:var(--mute);margin-left:2px}
+#roles .rbtns{max-width:400px;margin:0 auto}
+.waiting{text-align:center;color:var(--mute);margin:6px 0}
+/* オンライン：分析担当の状況表示 */
+.mstatus{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.mstatus span{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:800;box-shadow:0 0 0 1px var(--line)}
+.mstatus span i{width:9px;height:9px;border-radius:50%;background:#4a2020}
+.mstatus span.done{color:var(--mute)}.mstatus span.done i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.pair{margin:0;color:var(--mute);font-size:13px}
+/* ロビー（shared/ui/lobby.js）用のカード */
+.card{width:min(380px,100%);background:var(--panel);border-radius:22px;padding:20px;box-shadow:0 0 0 1px var(--line),0 24px 60px #000c;display:grid;gap:12px;text-align:center}
+.card h2{font:400 22px/1.2 "Dela Gothic One",sans-serif;margin:0}
+.card .err{color:#ffb3a0;font-size:13px;margin:0}
+.card .tip{color:var(--mute);font-size:13px;margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}

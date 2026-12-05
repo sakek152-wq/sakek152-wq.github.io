@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../shared/ui/lobby.css">
 </head><body>
 <div id="app">
   <!-- メニュー（フェーズ1：練習モード） -->
@@ -39,6 +40,7 @@
     </header>
     <div id="bombView" class="pane"></div>
     <div id="manualView" class="pane" hidden>
+      <div class="mstatus" id="mStatus" hidden></div>
       <nav class="mtabs" id="mTabs"></nav>
       <article class="manual" id="mBody"></article>
     </div>
@@ -47,6 +49,26 @@
       <button type="button" data-tab="manual">📖 マニュアル</button>
     </nav>
     <div class="count" id="count" hidden></div>
+  </section>
+
+  <!-- オンライン：役割を決める -->
+  <section id="roles" class="screen" hidden>
+    <div class="logo small"><span>BOMB</span><i></i><span>LINK</span></div>
+    <h2 class="rh">役割を決める</h2>
+    <p class="lead" id="rolesInfo"></p>
+    <div class="rolecards">
+      <div class="rolecard bombrole"><span class="ri">💣</span><b>爆弾処理</b><span class="who" id="whoBomb"></span><small>爆弾を見て、操作する。マニュアルは見られない</small></div>
+      <div class="rolecard manualrole"><span class="ri">📖</span><b>分析</b><span class="who" id="whoManual"></span><small>マニュアルを読んで、指示を出す。爆弾は見られない</small></div>
+    </div>
+    <div class="rbtns" id="rolesBtns"></div>
+    <p class="tip">LINEやDiscordで通話しながら遊んでね</p>
+  </section>
+
+  <!-- オンライン：通信が切れたとき -->
+  <section id="netOv" class="sheet" hidden>
+    <div class="rcard"><div class="rtitle" id="netTitle" style="font-size:24px">通信が途切れています</div>
+      <p class="lead" id="netText">タイマーを止めて、つなぎ直しています…</p>
+      <button class="ghost" id="netQuit" type="button">部屋へもどる</button></div>
   </section>
 
   <!-- 結果 -->

@@ -15,6 +15,8 @@ export const GAMES = [
     blurb: '推理と駆け引きのカード戦', desc: '手札は1枚、引いて1枚出すだけ。推理と駆け引きで相手を脱落させ、最後まで恋文を守りぬこう。', tags: ['推理'] },
   { id: 'air-hockey', title: 'エアホッケー', path: '/air-hockey/', min: 2, max: 2, kind: 'arcade', genre: 'アクション', color: '#38c7ff', icon: '🏒',
     blurb: 'パドルではじいてゴール', desc: 'パドルをはじいて、相手のゴールへパックを打ちこもう。先に5点で勝ち。', tags: ['アクション', 'リアルタイム'] },
+  { id: 'bomb-link', title: 'BOMB LINK', path: '/bomb-link/', min: 2, max: 2, kind: 'arcade', genre: '協力', color: '#ff4d3d', icon: '💣',
+    blurb: '話しながら爆弾を解除', desc: '爆弾は片方の画面に、解除マニュアルはもう片方に。通話で話しながら、2人で爆弾を解除する協力ゲーム。', tags: ['協力', '通話しながら'] },
 ];
 
 export const HUB_MAX = 10;

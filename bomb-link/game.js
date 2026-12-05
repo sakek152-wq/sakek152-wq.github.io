@@ -9,6 +9,9 @@ import { newState, apply, score } from './engine/state.js';
 import { newSeed } from './engine/rng.js';
 import { createBombView } from './ui-bomb.js';
 import { MANUAL_TABS, manualHtml } from './manual.js';
+import { sound, buzz, strikeFx } from './fx.js';
+import { createLobby } from '../shared/ui/lobby.js';
+import { startCoop } from './coop.js';
 
 const $ = s => document.querySelector(s);
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -19,38 +22,6 @@ let bomb = null, st = null, level = 1, streak = 0, total = 0;
 let startAt = 0, running = false, raf = 0, lastSec = -1;
 const recent = [];        // 直近の問題の特徴（同じ問題が続かないように）
 
-/* ---------- 音 ---------- */
-const sound = (() => {
-  let ac = null, on = ls.get('blSound') !== 'off';
-  const unlock = () => { if (!on) return; if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } } if (ac.state === 'suspended') ac.resume(); };
-  const tone = (f, d, type = 'square', v = 0.08, w = 0, slide = 0) => {
-    if (!on || !ac) return;
-    const t = ac.currentTime + w, o = ac.createOscillator(), g = ac.createGain();
-    o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d);
-    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.02);
-  };
-  const noise = (d, v = 0.5) => {
-    if (!on || !ac) return;
-    const len = Math.floor(ac.sampleRate * d), buf = ac.createBuffer(1, len, ac.sampleRate), data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
-    const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
-    f.type = 'lowpass'; f.frequency.value = 900; s.buffer = buf; g.gain.value = v;
-    s.connect(f).connect(g).connect(ac.destination); s.start();
-  };
-  return {
-    unlock, get on() { return on; },
-    toggle() { on = !on; ls.set('blSound', on ? 'on' : 'off'); if (on) unlock(); return on; },
-    tick(fast) { tone(fast ? 1500 : 1100, 0.035, 'square', 0.035); },
-    ok() { tone(880, 0.07, 'triangle', 0.08); },
-    solved() { [660, 880, 1320].forEach((f, i) => tone(f, 0.12, 'triangle', 0.1, i * 0.07)); },
-    strike() { tone(160, 0.35, 'sawtooth', 0.14, 0, 0.5); },
-    defused() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.2, 'triangle', 0.12, i * 0.09)); },
-    boom() { noise(1.4, 0.9); tone(90, 0.9, 'sawtooth', 0.2, 0, 0.3); },
-    beep(hi) { tone(hi ? 980 : 620, hi ? 0.25 : 0.1, 'square', 0.07); },
-  };
-})();
-const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 
 /* ---------- 画面 ---------- */
 const view = createBombView($('#bombView'), { onAction: act });
@@ -137,9 +108,7 @@ function act(a) {
   if (res === 'ok') sound.ok();
   if (res === 'solved') { sound.solved(); buzz(20); }
   if (res === 'strike' || res === 'exploded') {
-    sound.strike(); buzz([80, 40, 80]);
-    document.body.classList.remove('strike'); void document.body.offsetWidth; document.body.classList.add('strike');
-    const b = document.querySelector('.bomb'); b && (b.classList.remove('shake'), void b.offsetWidth, b.classList.add('shake'));
+    sound.strike(); buzz([80, 40, 80]); strikeFx();
   }
   view.update(st); hud(remaining());
   if (res === 'defused') finish(true);
@@ -202,5 +171,33 @@ const showSound = () => { $('#soundBtn').textContent = sound.on ? '🔊' : '🔇
 $('#soundBtn').onclick = () => { sound.toggle(); showSound(); };
 showSound(); showBest();
 
+/* ---------- 入口 ----------
+   ・みんなの部屋から（?hub=CODE）：その部屋の相手とつないで、オンライン協力
+   ・直接開いたとき：みんなの部屋への案内（マニュアルだけは読める）
+   ・?practice：練習モード（動作確認用。案内からはリンクしていない）
+   ・?read：マニュアルを読むだけ */
+const Q = new URLSearchParams(location.search);
+const HUB = (Q.get('hub') || '').toUpperCase();
+let coop = null;
+if (/^[A-HJ-NP-Z]{4}$/.test(HUB)) {
+  $('#menu').hidden = true;
+  const lobby = createLobby({
+    game: 'bomb-link', title: 'BOMB LINK', mount: document.body,
+    onSession(s) { sound.unlock(); coop = startCoop(s, { hub: HUB, backToRoom: () => lobby.leave() }); },
+  });
+  lobby.joinHub(HUB);
+  window.__lobby = lobby;
+} else if (Q.has('read')) {
+  startMode('manual');
+  $('#quitBtn').onclick = () => { location.href = '/room/'; };
+} else if (!Q.has('practice')) {
+  $('#menu').hidden = true;
+  import('../shared/ui/room-only.js').then(m => {
+    m.showRoomOnly('BOMB LINK');
+    const c = document.querySelector('.roomOnly .c');
+    if (c) c.insertAdjacentHTML('beforeend', '<a class="sub" href="?read">マニュアルを先に読んでおく</a>');
+  });
+}
+
 // 動作確認用
-window.__bomb = { get bomb() { return bomb; }, get st() { return st; }, get running() { return running; }, get level() { return level; } };
+window.__bomb = { get coop() { return coop; }, get bomb() { return bomb; }, get st() { return st; }, get running() { return running; }, get level() { return level; } };

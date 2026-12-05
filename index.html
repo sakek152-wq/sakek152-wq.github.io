@@ -158,6 +158,23 @@ h1{font:400 clamp(32px,7vw,52px)/1.05 "Dela Gothic One",system-ui,sans-serif;mar
         <div class="tags"><span>2人</span><span>アクション</span><span>1台で対戦</span></div>
         <span class="play">遊ぶ →</span></div>
     </a>
+<style>
+/* BOMB LINK の箱絵 */
+.a6{background:radial-gradient(ellipse at 50% 120%,#3a1414,#120e14 70%)}
+.a6 .bc{position:absolute;left:50%;top:50%;translate:-50% -50%;width:62%;height:64%;border-radius:16px;background:linear-gradient(#2d2932,#1a171e);box-shadow:inset 0 2px 0 #ffffff18,0 12px 26px #000c,0 0 0 1px #3a3542;display:grid;grid-template-rows:auto 1fr;padding:10px;gap:8px}
+.a6 .bc b{display:block;text-align:center;background:#070607;border-radius:8px;padding:4px 0;font:400 26px/1.1 "Dela Gothic One",monospace;color:#ff4d3d;text-shadow:0 0 14px #ff4d3daa;letter-spacing:.06em;animation:a6blink 1s steps(2) infinite}
+.a6 .bc span{display:grid;gap:6px;align-content:center}
+.a6 .bc i{display:block;height:7px;border-radius:4px}
+.a6 .bc i:nth-child(1){background:#e5484d}.a6 .bc i:nth-child(2){background:#3b82f6;width:80%}.a6 .bc i:nth-child(3){background:#f5c518;background:linear-gradient(90deg,#f5c518 0 45%,transparent 45% 55%,#f5c518 55%)}
+.a6::after{content:"";position:absolute;right:16%;top:14%;width:14px;height:14px;border-radius:50%;background:#ffae2b;box-shadow:0 0 14px #ffae2b;animation:a6blink 1s steps(2) infinite}
+@keyframes a6blink{50%{opacity:.35}}
+</style>
+    <a class="box" href="/room/" style="--c:#ff4d3d">
+      <div class="art a6" aria-hidden="true"><div class="bc"><b>03:00</b><span><i></i><i></i><i></i></span></div></div>
+      <div class="info"><h2>BOMB LINK</h2><p>爆弾は片方の画面に、解除マニュアルはもう片方に。通話で話しながら、2人で爆弾を解除する協力ゲーム。</p>
+        <div class="tags"><span>2人</span><span>協力</span><span>通話しながら</span></div>
+        <span class="play">遊ぶ →</span></div>
+    </a>
   </div>
 
 <style>

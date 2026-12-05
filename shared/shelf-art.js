@@ -26,4 +26,5 @@ export const ART = {
   'air-hockey': `<div class="art a5" aria-hidden="true">
         <div class="tb"></div><i class="pd pb"></i><i class="pk"></i><i class="pd pa"></i>
       </div>`,
+  'bomb-link': `<div class="art a6" aria-hidden="true"><div class="bc"><b>03:00</b><span><i></i><i></i><i></i></span></div></div>`,
 };
