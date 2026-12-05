@@ -125,6 +125,29 @@ h1{font:400 clamp(32px,7vw,52px)/1.05 "Dela Gothic One",system-ui,sans-serif;mar
         <div class="tags"><span>2〜6人</span><span>推理</span><span>CPU戦あり</span></div>
         <span class="play">遊ぶ →</span></div>
     </a>
+<style>
+/* エアホッケーの箱絵（ここから追加。既存の箱絵には影響しない） */
+.a5{background:linear-gradient(#0b1a24,#1d1214)}
+.a5 .tb{position:absolute;inset:16px 22%;border-radius:14px;box-shadow:inset 0 3px 0 #38c7ff,inset 0 -3px 0 #ff6b3d,0 0 0 4px #1b1d29}
+.a5 .tb::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:#f4efe430}
+.a5 .tb::after{content:"";position:absolute;left:50%;top:50%;width:54px;height:54px;translate:-50% -50%;border-radius:50%;box-shadow:inset 0 0 0 2px #f4efe425}
+.a5 i{position:absolute;border-radius:50%}
+.a5 .pk{width:18px;height:18px;background:#f4efe4;box-shadow:0 0 12px #fff;animation:a5pk 2.4s ease-in-out infinite}
+.a5 .pd{width:32px;height:32px}
+.a5 .pa{background:#ff6b3d;box-shadow:0 0 14px #ff6b3d;bottom:26px;animation:a5pa 2.4s ease-in-out infinite}
+.a5 .pb{background:#38c7ff;box-shadow:0 0 14px #38c7ff;top:26px;animation:a5pb 2.4s ease-in-out infinite}
+@keyframes a5pk{0%,100%{left:44%;top:68%}50%{left:52%;top:22%}}
+@keyframes a5pa{0%,100%{left:40%}50%{left:47%}}
+@keyframes a5pb{0%,100%{left:55%}50%{left:46%}}
+</style>
+    <a class="box" href="/air-hockey/" style="--c:#38c7ff">
+      <div class="art a5" aria-hidden="true">
+        <div class="tb"></div><i class="pd pb"></i><i class="pk"></i><i class="pd pa"></i>
+      </div>
+      <div class="info"><h2>エアホッケー</h2><p>1台のスマホを2人ではさんで対戦。パドルをはじいて、相手のゴールへパックを打ちこもう。</p>
+        <div class="tags"><span>2人</span><span>アクション</span><span>1台で対戦</span></div>
+        <span class="play">遊ぶ →</span></div>
+    </a>
   </div>
 
 <style>
