@@ -2,10 +2,10 @@
 <html lang="ja"><head><meta charset="utf-8">
 <script>/* みんなの部屋から来たときは、前に入っていた部屋へ自動で戻らない（hub-bridge.js が部屋をつくる・入る） */if(/[?&]hub=/.test(location.search))try{localStorage.removeItem('llRoom')}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>とどけ恋文</title>
-<meta name="description" content="手札は1枚、引いて1枚出すだけ。推理と駆け引きで、最後まで恋文を守りぬく2〜6人用カードゲーム。">
-<meta property="og:title" content="とどけ恋文">
-<meta property="og:description" content="1枚引いて1枚出す。推理と駆け引きで恋文をとどけよう。">
+<title>ひとふだ</title>
+<meta name="description" content="手札は1枚、引いて1枚出すだけ。推理と駆け引きで、最後まで残った人が勝つ2〜6人用カードゲーム。">
+<meta property="og:title" content="ひとふだ">
+<meta property="og:description" content="1枚引いて1枚出す。推理と駆け引きで、最後まで残ろう。">
 <meta name="theme-color" content="#2b1523">
 <script src="../firebase-config.js"></script>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -21,7 +21,7 @@
 <style>
 /* VOICE: 放課後の教室。ひそひそ声と駆け引き
    IDEA: 手札1枚の心理戦。誰が何を持っているか、出た札から推理する
-   PICTURE: 机の上に積まれた山札と、各自の前に並ぶ出した札。手元には自分の恋文（手札）
+   PICTURE: 机の上に積まれた山札と、各自の前に並ぶ出した札。手元には自分の札（手札）
    COLOUR and TYPE: 夜のプラム色の机 / 便せんのクリーム / ピンクの封ろう。Dela Gothic One + M PLUS Rounded 1c
    LAYOUT: 1画面固定。上に相手、中央に山札と実況、下に自分の手札と操作 */
 :root{color-scheme:dark;--bg:#2b1523;--panel:#3b2131;--panel2:#4a2a3d;--line:#5f3a50;--ink:#fff4f0;--mute:#dcc0cc;--acc:#ff5d8f;--acc2:#a8264f;--paper:#fff6ec;--paper2:#f3e3d0;--dark:#3a1f30;--gold:#f2c14e;--ok:#4fc38a}
@@ -83,7 +83,7 @@ button.hc{cursor:pointer}
 <div class="app">
   <header class="top">
     <a class="back" href="../" aria-label="ゲーム一覧に戻る" title="ゲーム一覧">←</a>
-    <div class="brand disp">とどけ恋文</div>
+    <div class="brand disp">ひとふだ</div>
     <span class="pill" id="roomPill" hidden><span id="roomLbl">合言葉</span> <b id="roomCode"></b></span>
     <button class="pill" id="exitBtn" hidden style="flex:none;white-space:nowrap;cursor:pointer">退出</button>
     <button class="icon" id="helpBtn" aria-label="ルールを見る">?</button>
@@ -263,7 +263,7 @@ table.ct{width:100%;border-collapse:collapse;font-size:13px}
 .rr .r .cd{--w:44px;box-shadow:0 2px 0 #0004}
 .loglist{margin:0;padding-left:1.2em;display:grid;gap:4px;font-size:13px;color:var(--mute)}
 </style>
-<div class="ov" id="lobby"><div class="card" id="lobbyCard"><h2>とどけ恋文</h2><p>読み込み中…</p></div></div>
+<div class="ov" id="lobby"><div class="card" id="lobbyCard"><h2>ひとふだ</h2><p>読み込み中…</p></div></div>
 <div class="ov" id="rrOv" hidden><div class="card wide" id="rrCard"></div></div>
 <div class="ov" id="sheet" hidden><div class="card wide" id="sheetCard"></div></div>
 <div class="ov" id="exitOv" hidden><div class="card">
@@ -287,19 +287,19 @@ table.ct{width:100%;border-collapse:collapse;font-size:13px}
 {
 /* ---------- カード ---------- */
 const CARDS=[
- {v:0,n:'うわさ屋',c:2,e:'🗣️',col:'#8e7cc3',s:'最後に自分だけ出してたら♥+1',t:'効果なし。ラウンドの終わりに、生き残っている人の中でうわさ屋を出した（捨てた）のが自分だけなら、♥＋1。'},
- {v:1,n:'名探偵',c:6,e:'🔍',col:'#4a90d9',s:'相手の札を当てたら脱落',t:'相手を1人選び、名探偵以外のカードを言い当てる。当たったら相手は脱落。'},
- {v:2,n:'新聞部',c:2,e:'📰',col:'#3fa89a',s:'相手の札をこっそり見る',t:'相手を1人選び、手札をこっそり見る。'},
- {v:3,n:'ライバル',c:2,e:'🔥',col:'#e67e22',s:'見せ合って小さいほうが脱落',t:'相手を1人選び、手札をこっそり見せ合う。数字が小さいほうが脱落（同じなら何もなし）。'},
- {v:4,n:'保健委員',c:2,e:'🩹',col:'#3bb273',s:'次の番まで守られる',t:'次の自分の番まで、ほかの人のカードの対象にならない。'},
- {v:5,n:'先生',c:2,e:'📏',col:'#c0392b',s:'札を捨てさせて引き直し',t:'だれか1人（自分も可）の手札を捨てさせ、山札から1枚引かせる。'},
- {v:6,n:'図書委員',c:2,e:'📚',col:'#1a8f7a',s:'2枚引いて1枚だけ残す',t:'山札から2枚引き、3枚から1枚だけ残して、残りは山札の下へ。'},
- {v:7,n:'転校生',c:1,e:'🎒',col:'#34495e',s:'相手と札を交換',t:'相手を1人選び、手札を交換する。'},
- {v:8,n:'幼なじみ',c:1,e:'🌸',col:'#e84393',s:'先生・転校生と一緒なら出す',t:'先生か転校生と一緒に持っているときは、こっちを出さないといけない。'},
- {v:9,n:'マドンナ',c:1,e:'💌',col:'#d4a017',s:'手放したら脱落',t:'出したり捨てたりしたら脱落。最後まで持っていれば最強。'}];
+ {v:0,n:'ひみつ',c:2,e:'🗣️',col:'#8e7cc3',s:'最後に自分だけ出してたら♥+1',t:'効果なし。ラウンドの終わりに、生き残っている人の中で「ひみつ」を出した（捨てた）のが自分だけなら、♥＋1。'},
+ {v:1,n:'あてる',c:6,e:'🔍',col:'#4a90d9',s:'相手の札を当てたら脱落',t:'出したあとで相手を1人選び、「あてる」以外のカードを言い当てる。当たったら相手は脱落。'},
+ {v:2,n:'のぞく',c:2,e:'📰',col:'#3fa89a',s:'相手の札をこっそり見る',t:'相手を1人選び、手札をこっそり見る。'},
+ {v:3,n:'くらべる',c:2,e:'🔥',col:'#e67e22',s:'見せ合って小さいほうが脱落',t:'相手を1人選び、手札をこっそり見せ合う。数字が小さいほうが脱落（同じなら何もなし）。'},
+ {v:4,n:'まもる',c:2,e:'🩹',col:'#3bb273',s:'次の番まで守られる',t:'次の自分の番まで、ほかの人のカードの対象にならない。'},
+ {v:5,n:'すてさせる',c:2,e:'📏',col:'#c0392b',s:'札を捨てさせて引き直し',t:'だれか1人（自分も可）の手札を捨てさせ、山札から1枚引かせる。'},
+ {v:6,n:'えらぶ',c:2,e:'📚',col:'#1a8f7a',s:'2枚引いて1枚だけ残す',t:'山札から2枚引き、3枚から1枚だけ残して、残りは山札の下へ。'},
+ {v:7,n:'こうかん',c:1,e:'🎒',col:'#34495e',s:'相手と札を交換',t:'相手を1人選び、手札を交換する。'},
+ {v:8,n:'がまん',c:1,e:'🌸',col:'#e84393',s:'すてさせる・こうかんと一緒なら出す',t:'「すてさせる」か「こうかん」と一緒に持っているときは、こっちを出さないといけない。'},
+ {v:9,n:'たからもの',c:1,e:'💌',col:'#d4a017',s:'手放したら脱落',t:'出したり捨てたりしたら脱落。最後まで持っていれば最強。'}];
 const NEEDT=[1,2,3,5,7];
 const GOAL={2:6,3:5,4:4,5:3,6:3},GOAL_S={2:7,3:5,4:4};
-/* シンプル版：うわさ屋・図書委員なし、名探偵5枚、表示の数字は1〜8 */
+/* シンプル版：ひみつ・えらぶなし、あてる5枚、表示の数字は1〜8 */
 const inMode=(v,m)=>m!=='simple'||(v!==0&&v!==6);
 const cntOf=(v,m)=>m==='simple'?(v===0||v===6?0:v===1?5:CARDS[v].c):CARDS[v].c;
 const modeCards=m=>CARDS.filter(x=>inMode(x.v,m));
@@ -346,12 +346,20 @@ function play(S,a){
   if(v!==8&&mustCountess(h))throw 'countess';
   const tl=NEEDT.includes(v)?tgtList(S,i,v):[];
   let t=null;
-  if(tl.length){t=a.t==null?null:+a.t;if(!tl.includes(t))throw 'target'}
+  // 「あてる」：人は出してから推理する（相手と札をあとで選ぶ）。CPU は一度に決める
+  const later=v===1&&tl.length>0&&a.g==null&&a.t==null;
+  if(tl.length&&!later){t=a.t==null?null:+a.t;if(!tl.includes(t))throw 'target'}
   const g=a.g==null?null:+a.g;
   if(v===1&&t!=null&&(g==null||g===1||!CARDS[g]||!inMode(g,S.mode)))throw 'guess';
   h.splice(k,1);p.disc.push(v);if(v===0)p.spy=true;
   forget(S,i,v);
   const N=j=>S.players[j].name,C=x=>CARDS[x].n;
+  if(later){
+    S.phase='guess';
+    S.last={by:i,v,k:'played',t:null,out:[],txt:`${N(i)}が「${C(v)}」を出した → だれの何を当てるか考え中`};
+    addLog(S,`${N(i)}が「${C(v)}」を出した`);
+    S.seq=(S.seq||0)+1;S.last.seq=S.seq;return;
+  }
   const ev={by:i,v,t,g:null,out:[]};
   let txt=`${N(i)}が「${C(v)}」`;
   if(NEEDT.includes(v)&&t==null)txt+=' → 選べる相手がいなくて効果なし';
@@ -366,7 +374,7 @@ function play(S,a){
     case 4:p.prot=true;txt+=' → 次の番まで守られる';break;
     case 5:{const tp=S.players[t],th=S.hands[tp.uid],dv=th.pop();tp.disc.push(dv);ev.dv=dv;if(dv===0)tp.spy=true;forget(S,t);
       txt+=` → ${t===i?'自分':N(t)}の手札「${C(dv)}」を捨てさせた`;
-      if(dv===9){tp.out=true;ev.out.push(t);txt+=`。マドンナだったので${N(t)}は脱落`}
+      if(dv===9){tp.out=true;ev.out.push(t);txt+=`。たからものだったので${N(t)}は脱落`}
       else{let nv;if(S.deck.length)nv=S.deck.pop();else{nv=S.aside;S.aside=null;S.asideOut=true}th.push(nv);S.deckN=S.deck.length}
       break}
     case 6:{const n=Math.min(2,S.deck.length);if(!n){txt+=' → 山札がなくて効果なし';break}
@@ -382,6 +390,20 @@ function play(S,a){
   ev.txt=txt;S.last=ev;addLog(S,txt);
   if(S.phase!=='chancellor')endTurn(S);
   S.seq=(S.seq||0)+1;S.last.seq=S.seq;
+}
+/* 「あてる」の推理（出したあとに選ぶ） */
+function guess(S,a){
+  if(S.phase!=='guess')throw 'phase';
+  const i=S.turn,tl=tgtList(S,i,1),t=a.t==null?null:+a.t,g=a.g==null?null:+a.g;
+  if(!tl.includes(t))throw 'target';
+  if(g==null||g===1||!CARDS[g]||!inMode(g,S.mode))throw 'guess';
+  const N=j=>S.players[j].name,C=x=>CARDS[x].n;
+  const tv=S.hands[S.players[t].uid][0],hit=tv===g;
+  const ev={by:i,v:1,k:'guess',t,g,hit,out:[]};
+  let txt=`${N(i)}の推理 → ${N(t)}は「${C(g)}」？ ${hit?'当たり！':'はずれ'}`;
+  if(hit){eliminate(S,t);ev.out.push(t);txt+=`${N(t)}は脱落`}
+  ev.txt=txt;S.last=ev;addLog(S,txt);
+  S.phase='play';endTurn(S);S.seq=(S.seq||0)+1;S.last.seq=S.seq;
 }
 function keep(S,a){
   if(S.phase!=='chancellor')throw 'phase';
@@ -406,7 +428,7 @@ function roundEnd(S){
   const sp=al.filter(j=>S.players[j].spy),spy=sp.length===1?sp[0]:null;
   win.forEach(j=>S.players[j].tokens++);if(spy!=null)S.players[spy].tokens++;
   S.rr={win,spy,hands,why,aside:S.aside};S.phase='roundEnd';
-  addLog(S,`ラウンド${S.round}：${win.map(j=>S.players[j].name).join('と')}の勝ち${spy!=null?`（うわさ屋ボーナス：${S.players[spy].name}）`:''}`);
+  addLog(S,`ラウンド${S.round}：${win.map(j=>S.players[j].name).join('と')}の勝ち${spy!=null?`（ひみつボーナス：${S.players[spy].name}）`:''}`);
   const top=Math.max(...S.players.map(p=>p.tokens));
   if(top>=S.target){S.phase='over';S.result={win:S.players.map((_,j)=>j).filter(j=>S.players[j].tokens===top)}}
 }
@@ -480,7 +502,7 @@ fx.onclick=()=>{storyStop();fx.hidden=true;clearTimeout(fx._t);fxBusyUntil=Date.
 const steps=t=>String(t||'').split(' → ');
 function fxShow(html,ms,c){fx.innerHTML=`<div class="pane" style="--fc:${c||'#fff'}">${html}<div class="tap">タップで閉じる</div></div>`;fx.hidden=false;clearTimeout(fx._t);fxBusyUntil=Date.now()+(ms||1500);fx._t=setTimeout(()=>{fx.hidden=true},ms||1500)}
 function flash(t){const e=$('#err');if(e&&!$('#lobby').hidden)e.textContent=t;else fxShow(`<div class="sm">${esc(t)}</div>`,1600)}
-const ERRS={countess:'幼なじみを出さないといけない！',target:'相手を選んでね',guess:'推理するカードを選んでね',nocard:'そのカードは持っていない',phase:'いまは出せない'};
+const ERRS={countess:'「がまん」を出さないといけない！',target:'相手を選んでね',guess:'推理するカードを選んでね',nocard:'そのカードは持っていない',phase:'いまは出せない'};
 
 /* ---------- 描画 ---------- */
 function renderOpps(){
@@ -488,7 +510,7 @@ function renderOpps(){
   for(let k=1;k<=n;k++){const j=((m<0?-1:m)+k+n)%n;if(j!==m)order.push(j)}
   const pick=sel&&isMyTurn()&&G.phase==='play'&&NEEDT.includes(sel.v)?tgtList(G,m,sel.v):[];
   opps.classList.toggle('many',order.length>=3);
-  opps.innerHTML=order.map(j=>{const p=G.players[j],turn=G.turn===j&&(G.phase==='play'||G.phase==='chancellor');
+  opps.innerHTML=order.map(j=>{const p=G.players[j],turn=G.turn===j&&(G.phase==='play'||G.phase==='chancellor'||G.phase==='guess');
     const just=p.out&&!seenOut[G.round+':'+j];
     const hb=p.out?0:(turn?2:1);
     return `<div class="op${turn?' turn':''}${p.out?' out':''}${just?' just':''}" style="--c:${col(j)}" data-j="${j}">
@@ -509,12 +531,12 @@ function renderTable(){
   <ol class="feed">${(G.log||[]).slice(-3).map((t,k,a)=>`<li class="${k===a.length-1?'now':''}${k===a.length-1&&l&&l.seq===G.seq?' new':''}">${steps(t).map((x,q)=>q?`<span class="ar">→ ${esc(x)}</span>`:esc(x)).join('')}</li>`).join('')}</ol>
   <div class="tools"><button class="tbtn" data-a="tbl">📋 カード表</button><button class="tbtn" data-a="log">📜 ログ</button></div>`;
 }
-const isMyTurn=()=>{const m=meI();return m>=0&&G.turn===m&&(G.phase==='play'||G.phase==='chancellor')&&!G.pend};
+const isMyTurn=()=>{const m=meI();return m>=0&&G.turn===m&&(G.phase==='play'||G.phase==='chancellor'||G.phase==='guess')&&!G.pend};
 function memoText(){
   const ns=myNotes();const n=ns[ns.length-1];if(!n||!G.players[n.who])return '';
   const who=G.players[n.who].name;
-  const how={peek:'新聞部で見た',baron:'ライバルで見せ合った',king:'転校生で交換した相手に渡した'}[n.k]||'';
-  if(n.k==='king')return `🤫 ${who}は「${dn(n.gave)} ${CARDS[n.gave].n}」を持っている（転校生で交換）`;
+  const how={peek:'「のぞく」で見た',baron:'「くらべる」で見せ合った',king:'「こうかん」で交換した相手に渡した'}[n.k]||'';
+  if(n.k==='king')return `🤫 ${who}は「${dn(n.gave)} ${CARDS[n.gave].n}」を持っている（「こうかん」で交換）`;
   return `🤫 ${who}の手札は「${dn(n.v)} ${CARDS[n.v].n}」だった（${how}）`;
 }
 let drawShown=-1,holdT=null,notePending=false,holdSeq=-1,holdStart=0;
@@ -534,7 +556,7 @@ function renderDock(){
   dock.hidden=false;
   const me=G.players[m],cards=myCards();
   let h=`<div class="me"><span style="color:${col(m)}">●</span>${pn(m)}${me.prot?'<span class="bd prot">🩹守り</span>':''}${me.out?'<span class="bd out">脱落</span>':''}${me.spy&&!me.out?'<span class="bd spy">🗣️</span>':''}<span class="disc">${me.disc.map(v=>mini(v)).join('')}</span><span class="tok">♥${me.tokens}/${G.target}</span></div>`;
-  const memo=G.phase==='play'||G.phase==='chancellor'?memoText():'';
+  const memo=G.phase==='play'||G.phase==='chancellor'||G.phase==='guess'?memoText():'';
   if(memo)h+=`<div class="memo">${esc(memo)}</div>`;
   if(G.phase==='roundEnd'||G.phase==='over'){
     const host=solo||G.host===uid,over=G.phase==='over';
@@ -545,14 +567,24 @@ function renderDock(){
   if(!cards){h+='<div class="hd">カードを受け取っています…</div>';dock.innerHTML=h;return}
   const mine=isMyTurn();
   if(G.phase==='chancellor'&&mine){
-    h+=`<div class="turnbar me">図書委員：残す1枚をタップ</div><p class="sub">選ばなかったカードは山札の下に戻る</p>`;
+    h+=`<div class="turnbar me">「えらぶ」：残す1枚をタップ</div><p class="sub">選ばなかったカードは山札の下に戻る</p>`;
     h+=`<div class="hand three">${cards.map((v,q)=>handHTML(v,`${sel&&sel.q===q?'sel':''}`,'button',`data-a="pick" data-q="${q}" aria-label="${CARDS[v].n}"`)).join('')}</div>`;
     h+=`<button class="btn hot" data-a="keep" ${sel?'':'disabled'}>${sel?`「${CARDS[cards[sel.q]].n}」を残す`:'カードを選んでね'}</button>`;
     dock.innerHTML=h;return;
   }
+  if(G.phase==='guess'&&mine){
+    const tl=tgtList(G,m,1);
+    if(!sel||!sel.guess){sel={guess:true,t:tl.length===1?tl[0]:null,g:null}}
+    h+=`<div class="turnbar me">🔍「${CARDS[1].n}」を出した！ だれの何を当てる？</div>`;
+    h+=`<p class="sub">だれの札を当てる？</p><div class="opts">${tl.map(j=>`<button class="chip" style="--c:${col(j)}" data-a="tgt" data-j="${j}" aria-pressed="${sel.t===j}">${pn(j)}</button>`).join('')}</div>`;
+    h+=`<p class="sub">何を持っていると思う？</p><div class="gg">${modeCards(G.mode).filter(x=>x.v!==1).map(x=>`<button class="chip" data-a="gs" data-g="${x.v}" aria-pressed="${sel.g===x.v}">${mini(x.v)}${x.n}</button>`).join('')}</div>`;
+    h+=`<button class="btn hot" data-a="guessgo" ${sel.t!=null&&sel.g!=null&&!busy?'':'disabled'}>${sel.t!=null&&sel.g!=null?`${pn(sel.t)}は「${CARDS[sel.g].n}」だと思う！`:'相手とカードを選んでね'}</button>`;
+    h+=`<div class="hand">${cards.map(v=>handHTML(v)).join('')}</div><div class="handlbl">あなたの手札</div>`;
+    dock.innerHTML=h;return;
+  }
   if(!mine){
     const tn=G.players[G.turn]?.name||'';
-    h+=`<div class="turnbar">${G.players[G.turn]?.cpu?`💭 ${esc(tn)}が考え中…`:`${esc(tn)}の番…`}</div>`;
+    h+=`<div class="turnbar">${G.phase==='guess'?`🔍 ${esc(tn)}が推理中…`:G.players[G.turn]?.cpu?`💭 ${esc(tn)}が考え中…`:`${esc(tn)}の番…`}</div>`;
     h+=`<div class="hand">${cards.map(v=>handHTML(v)).join('')}</div><div class="handlbl">あなたの手札</div>`;
     dock.innerHTML=h;return;
   }
@@ -566,9 +598,13 @@ function renderDock(){
   h+=`<div class="hand">${cards.map((v,q)=>handHTML(v,`${sel&&sel.q===q?'sel':''}${fresh&&q===cards.length-1&&cards.length===2?' in':''}`,'button',`data-a="pick" data-q="${q}" aria-label="${CARDS[v].n}を選ぶ"`)).join('')}</div><div class="handlbl">あなたの手札</div>`;
   if(sel){
     const v=cards[sel.q],c=CARDS[v];
-    if(v!==1)h+=`<p class="sub">${c.t}</p>`;
+    h+=`<p class="sub">${c.t}</p>`;
     let ready=true;
-    if(v!==8&&mustCountess(cards)){h+='<p class="sub" style="color:var(--acc)">幼なじみと先生・転校生を持っているので、幼なじみを出さないといけない</p>';ready=false}
+    if(v!==8&&mustCountess(cards)){h+='<p class="sub" style="color:var(--acc)">「がまん」と「すてさせる」「こうかん」を持っているので、「がまん」を出さないといけない</p>';ready=false}
+    else if(v===1){
+      if(!tgtList(G,m,1).length)h+='<p class="sub">選べる相手がいないので、効果なしで出すことになる</p>';
+      else h+='<p class="sub">出したあとで、だれの何を当てるかを選びます</p>';
+    }
     else if(NEEDT.includes(v)){
       const tl=tgtList(G,m,v);
       if(!tl.length)h+='<p class="sub">選べる相手がいないので、効果なしで出すことになる</p>';
@@ -591,8 +627,8 @@ function renderAll(){if(!G||!G.players)return;renderOpps();renderTable();renderD
 /* ---------- 演出 ---------- */
 /* カードの効果を1つずつ見せる（ストーリーボード）
    見る人ごとに、知ってよい情報だけで場面を組み立てる：
-   ・ライバル：本人どうしは「自分の札 → 相手の札 → 勝ち負け」。ほかの人には負けた側の札だけがめくれる
-   ・新聞部・転校生：札の中身は本人だけ。ほかの人には裏向きのまま */
+   ・くらべる：本人どうしは「自分の札 → 相手の札 → 勝ち負け」。ほかの人には負けた側の札だけがめくれる
+   ・のぞく・こうかん：札の中身は本人だけ。ほかの人には裏向きのまま */
 let storyT=[];
 function storyStop(){storyT.forEach(clearTimeout);storyT=[]}
 function storyPlay(frames){
@@ -618,8 +654,13 @@ function storyFrames(l){
   const F=(stage,cap,ms,capCls='')=>({html:`${actorSm}<div class="stg">${stage}</div><div class="cap ${capCls}">${cap}</div>`,ms});
   const out=[];
   if(l.k==='keep'){out.push({html:`<div class="stg">${down('back')}${down('back')}</div><div class="cap">${esc(steps(l.txt)[0])}</div>`,ms:1400});return out}
-  // 1枚目：出したカードが大きくめくれる
-  out.push({html:`<div class="who">${nm(l.by)}の番</div><div class="stg">${cardHTML(l.v,'flipin hero')}</div><div class="cap">${nm(l.by)}が「${C(l.v)}」を出した</div>`,ms:1100});
+  if(l.k==='played'){
+    out.push({html:`<div class="who">${nm(l.by)}の番</div><div class="stg">${cardHTML(l.v,'flipin hero')}</div><div class="cap">${nm(l.by)}が「${C(l.v)}」を出した</div>`,ms:1100});
+    if(l.by!==me)out.push(F('<div class="eye">🤔</div>',`${pn(l.by)}が推理中…`,1000));
+    return out;
+  }
+  // 1枚目：出したカードが大きくめくれる（推理の結果のときは、もう見せたので省く）
+  if(l.k!=='guess')out.push({html:`<div class="who">${nm(l.by)}の番</div><div class="stg">${cardHTML(l.v,'flipin hero')}</div><div class="cap">${nm(l.by)}が「${C(l.v)}」を出した</div>`,ms:1100});
   const t=l.t,v=l.v;
   if(NEEDT.includes(v)&&t==null){out.push(F('',`選べる相手がいなくて、効果なし`,1500));return out}
   switch(v){
@@ -661,7 +702,7 @@ function storyFrames(l){
       out.push(F(slot(t,down()),`${t===l.by?'自分':pn(t)}の札を捨てさせる`,900));
       if(dv==null){out.push(F('',esc(steps(l.txt).slice(1).join(' → ')),1400));break}
       out.push(F(slot(t,face(dv,'flipin')),`「${C(dv)}」を捨てた`,1200));
-      if(dv===9)out.push(F(slot(t,face(9),'lose'),`マドンナだった！ ${t===me?'あなた':pn(t)}は脱落`,1900,'bad'));
+      if(dv===9)out.push(F(slot(t,face(9),'lose'),`たからものだった！ ${t===me?'あなた':pn(t)}は脱落`,1900,'bad'));
       else if(t===me)out.push(F(slot(t,face(myHand(),'drawin')),'新しい札を引いた（あなただけ見えている）',1500));
       else out.push(F(slot(t,down('drawin')),'山札から1枚引き直した',1000));
       break}
@@ -673,7 +714,7 @@ function storyFrames(l){
       else out.push(F(`${slot(a,down())}<b class="vs">⇄</b>${slot(b,down())}`,'手札を交換した',900));
       break}
     case 9:out.push(F(slot(l.by,face(9),'lose'),l.by===me?'手放してしまった… 脱落':`${pn(l.by)}は手放してしまい脱落`,1900,'bad'));break;
-    default:out.push(F('',v===8?'幼なじみを出した':'うわさ屋を出した',1000));
+    default:out.push(F('',v===8?'「がまん」を出した':'「ひみつ」を出した',1000));
   }
   return out;
 }
@@ -746,6 +787,7 @@ document.addEventListener('click',e=>{
   else if(a==='gs'){sel.g=+b.dataset.g;renderDock()}
   else if(a==='play'){const cs=myCards();if(!sel||!cs)return;act({k:'play',v:cs[sel.q],t:sel.t,g:sel.g})}
   else if(a==='keep'){const cs=myCards();if(!sel||!cs)return;act({k:'keep',v:cs[sel.q]})}
+  else if(a==='guessgo'){if(!sel||sel.t==null||sel.g==null)return;act({k:'guess',v:1,t:sel.t,g:sel.g})}
   else if(a==='next'){$('#rrOv').hidden=true;nextR()}
   else if(a==='again'){$('#rrOv').hidden=true;again()}
   else if(a==='rr')showRR();
@@ -756,7 +798,7 @@ document.addEventListener('click',e=>{
 });
 async function act(o){
   if(solo){
-    try{o.k==='keep'?keep(S,o):play(S,o)}catch(e){flash(ERRS[e]||'出せませんでした');return}
+    try{o.k==='keep'?keep(S,o):o.k==='guess'?guess(S,o):play(S,o)}catch(e){flash(ERRS[e]||'出せませんでした');return}
     sel=null;soloStep();return;
   }
   if(busy||!G||G.pend)return;busy=true;sel=null;
@@ -842,7 +884,7 @@ async function resolve(){
   const S2={...clone(G),...clone(hs)};delete S2.pend;delete S2.res;
   try{
     if(S2.players.findIndex(x=>x.uid===p.by)!==S2.turn)throw 'turn';
-    p.k==='keep'?keep(S2,{v:p.v}):play(S2,{v:p.v,t:p.t,g:p.g});
+    p.k==='keep'?keep(S2,{v:p.v}):p.k==='guess'?guess(S2,{t:p.t,g:p.g}):play(S2,{v:p.v,t:p.t,g:p.g});
   }catch(e){await db.tx(`love/${code}`,T=>T&&T.seq===sq&&T.res&&T.res.by===uid?{...T,pend:null,res:null}:null).catch(()=>{});resolving=-1;return}
   try{await persist(S2,sq)}catch(e){resolving=-1}
 }
@@ -911,19 +953,19 @@ async function joinRoom(){
   enter(c);
 }
 async function invite(){
-  const url=location.origin+location.pathname+'#'+code,text=`とどけ恋文で遊ぼう！ 合言葉は ${code}`;
-  try{if(navigator.share){await navigator.share({title:'とどけ恋文',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const url=location.origin+location.pathname+'#'+code,text=`ひとふだで遊ぼう！ 合言葉は ${code}`;
+  try{if(navigator.share){await navigator.share({title:'ひとふだ',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(text+'\n'+url);flash('招待リンクをコピーした！')}catch(e){flash(url)}
 }
 
 /* ---------- ロビー ---------- */
 const card=$('#lobbyCard');
-const segHTML=()=>`<div class="field">ルール<div class="seg"><button class="btn" data-mode="simple" aria-pressed="${modeSel==='simple'}">シンプル（8種類）</button><button class="btn" data-mode="full" aria-pressed="${modeSel==='full'}">フル（10種類）</button></div><span style="font-weight:500">${modeSel==='simple'?'はじめての人向け。2〜4人':'うわさ屋・図書委員入り。2〜6人'}</span></div><div class="field">長さ<div class="seg"><button class="btn" data-len="std" aria-pressed="${tokSel==='std'}">ふつう</button><button class="btn" data-len="short" aria-pressed="${tokSel==='short'}">短め（♥3）</button></div></div>`;
+const segHTML=()=>`<div class="field">ルール<div class="seg"><button class="btn" data-mode="simple" aria-pressed="${modeSel==='simple'}">シンプル（8種類）</button><button class="btn" data-mode="full" aria-pressed="${modeSel==='full'}">フル（10種類）</button></div><span style="font-weight:500">${modeSel==='simple'?'はじめての人向け。2〜4人':'「ひみつ」「えらぶ」入り。2〜6人'}</span></div><div class="field">長さ<div class="seg"><button class="btn" data-len="std" aria-pressed="${tokSel==='std'}">ふつう</button><button class="btn" data-len="short" aria-pressed="${tokSel==='short'}">短め（♥3）</button></div></div>`;
 const bindSeg=redraw=>{card.querySelectorAll('[data-len]').forEach(b=>b.onclick=()=>{tokSel=b.dataset.len;ls.set('llLen',tokSel);redraw()});card.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{modeSel=b.dataset.mode;ls.set('llMode',modeSel);redraw()})};
 function showHome(msg){
   $('#lobby').hidden=false;
   const keep=$('#nm')?.value,off=online?'':'disabled';
-  card.innerHTML=`<h2>とどけ恋文</h2><p>手札は1枚。引いて、出して、推理して。最後まで恋文を守りぬけ（2〜6人）。</p>
+  card.innerHTML=`<h2>ひとふだ</h2><p>手札は1枚。引いて、出して、推理して。最後まで残れ（2〜6人）。</p>
   <a class="home" href="../">← ゲーム一覧</a>
   <label class="field">ニックネーム<input class="inp" id="nm" maxlength="8" autocomplete="nickname"></label>
   <button class="btn hot" id="mk" ${off}>部屋をつくる</button>

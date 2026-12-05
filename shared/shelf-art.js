@@ -18,10 +18,10 @@ export const ART = {
         <div class="say" style="left:8%">「ゴーヤ」</div><div class="say" style="right:7%">「焼肉」？</div>
       </div>`,
   'todoke-koibumi': `<div class="art a4" aria-hidden="true">
-        <div class="k" style="left:9%;transform:rotate(-12deg);top:18%;--k:#4a90d9"><b>1</b><i>🔍</i><span>名探偵</span></div>
+        <div class="k" style="left:9%;transform:rotate(-12deg);top:18%;--k:#4a90d9"><b>1</b><i>🔍</i><span>あてる</span></div>
         <div class="k bk" style="left:calc(50% - 37px);top:10%;z-index:2"></div>
-        <div class="k" style="right:9%;transform:rotate(12deg);top:18%;--k:#d4a017"><b>9</b><i>💌</i><span>マドンナ</span></div>
-        <div class="say">「マドンナ」でしょ？</div>
+        <div class="k" style="right:9%;transform:rotate(12deg);top:18%;--k:#d4a017"><b>9</b><i>💌</i><span>たからもの</span></div>
+        <div class="say">「たからもの」でしょ？</div>
       </div>`,
   'air-hockey': `<div class="art a5" aria-hidden="true">
         <div class="tb"></div><i class="pd pb"></i><i class="pk"></i><i class="pd pa"></i>
