@@ -191,6 +191,7 @@ const rid=()=>Array.from({length:6},()=>'abcdefghjkmnpqrstuvwxyz23456789'[rnd(31
 
 let db=null,uid=null,code=null,G=null,gref=null,unG=null,unS=null,seats=[],online=false;
 let myHand=null,handKey='',master=null,masterKey='',resolving=-1,busy=false,lastFx='',hintTimers={};
+let handM=null,resolvingAt=0;const pendSeen={};const BACKUP_MS=2500;
 const field=$('#field'),thread=$('#thread'),wait=$('#wait'),dock=$('#dock'),bar=$('#bar'),themeEl=$('#theme'),fx=$('#fx');
 
 /* ---------- 基本 ---------- */
@@ -235,8 +236,8 @@ function renderDock(){
       h+='<div class="hand">'+mine.map(c=>`<div class="mc"><div class="num">${c.v}</div><input class="inp" data-h="${c.id}" maxlength="24" placeholder="たとえを入力（例：焼肉）" value="${esc(G.hints?.[c.id]||'')}"><button class="btn hot" data-a="play" data-id="${c.id}" ${G.pend?'disabled':''}>出す</button></div>`).join('')+'</div>';
     }
   }else if(G.phase==='clear'){
-    h=head(`レベル${G.level} クリア！`,`ライフ残り${G.lives}。${G.host===uid?'準備ができたら次へ':'ホストが次のレベルを始めます'}`);
-    if(G.host===uid)h+=`<button class="btn go" data-a="next">レベル${G.level+1}へ（1人${G.level+1}枚）</button>`;
+    h=head(`レベル${G.level} クリア！`,`ライフ残り${G.lives}。準備ができたら誰が押してもOK`);
+    h+=`<button class="btn go" data-a="next" ${busy?'disabled':''}>${G.dealer&&Date.now()-G.dealer.t<20000?'配っています…':`レベル${G.level+1}へ（1人${G.level+1}枚）`}</button>`;
     h+='<button class="btn" data-a="rev">ここまでの振り返り</button>';
   }else if(G.phase==='over'){
     const r=G.result||{};
@@ -276,39 +277,59 @@ async function deal(s,level){
   s.players.forEach((p,pi)=>{for(let j=0;j<level;j++){const id=rid(),v=nums[k++];cards.push({id,o:pi});hands[pi].push({id,v})}});
   shuffle(cards);
   const mk={};cards.forEach(c=>{mk[c.id]=hands[c.o].find(x=>x.id===c.id).v});
-  for(let pi=0;pi<s.players.length;pi++)await db.doc(`ito/${code}/hands/${s.players[pi].uid}_${s.gid}_${level}`).set({cards:hands[pi]});
+  for(let pi=0;pi<s.players.length;pi++)await db.doc(`ito/${code}/hands/${s.players[pi].uid}_${s.gid}_${level}`).set({cards:hands[pi],m:mk});
   await db.doc(`ito/${code}/master/${uid}_${s.gid}_${level}`).set({m:mk});
   master=mk;masterKey=s.gid+':'+level;
-  Object.assign(s,{phase:'play',level,cards,hints:{},out:{},played:0,pend:null,seq:(s.seq||0)+1,theme:THEMES[rnd(THEMES.length)],lastLoss:-1});
+  Object.assign(s,{phase:'play',level,cards,hints:{},out:{},played:0,pend:null,dealer:null,seq:(s.seq||0)+1,theme:THEMES[rnd(THEMES.length)],lastLoss:-1});
 }
 async function loadMaster(){
   const k=G.gid+':'+G.level;if(masterKey===k&&master)return master;
+  if(handM&&handKey===k){master=handM;masterKey=k;return master}
   try{const d=await db.doc(`ito/${code}/master/${uid}_${G.gid}_${G.level}`).get();if(d.exists){master=d.data().m;masterKey=k}}catch(e){}
+  if(masterKey!==k&&meIdx()>=0){try{const d=await db.doc(`ito/${code}/hands/${uid}_${G.gid}_${G.level}`).get();if(d.exists&&d.data().m){master=d.data().m;masterKey=k}}catch(e){}}
   return masterKey===k?master:null;
 }
+/* 判定：出した本人とホストはすぐ、ほかの人は少し待ってから代わりに（先に書けた1回だけが有効） */
 async function resolve(){
-  const p=G.pend;if(!p||G.host!==uid||resolving===G.seq||G.phase!=='play')return;
-  resolving=G.seq;
+  const p=G&&G.pend;if(!p||G.phase!=='play'||p.n!==G.seq||meIdx()<0)return;
+  const sq=G.seq;pendSeen[sq]=pendSeen[sq]||Date.now();
+  if(p.by!==uid&&G.host!==uid&&Date.now()-pendSeen[sq]<BACKUP_MS)return;
+  if(resolving===sq&&Date.now()-resolvingAt<5000)return;
+  resolving=sq;resolvingAt=Date.now();
   const mk=await loadMaster();if(!mk){resolving=-1;return}
-  const v=mk[p.id];if(v==null||isOut(p.id)){await gref.update({pend:null,seq:G.seq+1});return}
-  const n=(G.played||0)+1,upd={pend:null,seq:G.seq+1,played:n,ts:Date.now(),out:{[p.id]:{v,s:'p',n}}};
-  const lower=G.cards.filter(c=>c.id!==p.id&&!isOut(c.id)&&mk[c.id]<v);
-  lower.forEach(c=>{upd.out[c.id]={v:mk[c.id],s:'x',n}});
-  let lives=G.lives;
-  if(lower.length){lives--;upd.lives=lives;upd.lastLoss=G.seq+1}
-  upd.last={id:p.id,v,miss:lower.length};
-  const remain=G.cards.filter(c=>!isOut(c.id)&&c.id!==p.id&&!lower.some(l=>l.id===c.id));
-  const finish=(s,res)=>{
-    const outAll={...G.out,...upd.out};
-    remain.forEach(c=>{if(res==='lose')upd.out[c.id]={v:mk[c.id],s:'r',n:999};outAll[c.id]=upd.out[c.id]||outAll[c.id]});
-    const rows=G.cards.map(c=>({o:c.o,h:G.hints?.[c.id]||'',v:mk[c.id],s:(outAll[c.id]||{}).s||'r'})).sort((a,b)=>a.v-b.v);
-    upd.history=[...(G.history||[]),{level:G.level,theme:G.theme,rows}];
-  };
-  if(lives<=0){upd.phase='over';upd.result={win:false,why:`レベル${G.level}でライフが尽きた`};finish(upd,'lose')}
-  else if(!remain.length){finish(upd,'clear');if(G.level>=MAXLV){upd.phase='over';upd.result={win:true,why:`ライフ${lives}つ残して全レベルクリア`}}else upd.phase='clear'}
-  await gref.update(upd);
+  try{await db.tx(`ito/${code}`,S=>S&&S.phase==='play'&&S.seq===sq&&S.pend&&S.pend.n===sq?judge(S,mk):null)}catch(e){resolving=-1}
 }
-async function nextLevel(){if(G.host!==uid||busy)return;busy=true;const s=clone(G);try{await deal(s,G.level+1);s.ts=Date.now();await gref.set(s)}catch(e){flash('配れませんでした')}busy=false}
+function judge(S,mk){
+  const p=S.pend,ns=clone(S),isO=id=>!!(S.out||{})[id];
+  ns.pend=null;ns.seq=S.seq+1;ns.ts=Date.now();
+  const v=mk[p.id];if(v==null||isO(p.id))return ns;
+  const n=(S.played||0)+1;ns.played=n;ns.out={...(S.out||{})};
+  ns.out[p.id]={v,s:'p',n};
+  const lower=S.cards.filter(c=>c.id!==p.id&&!isO(c.id)&&mk[c.id]<v);
+  lower.forEach(c=>{ns.out[c.id]={v:mk[c.id],s:'x',n}});
+  let lives=S.lives;
+  if(lower.length){lives--;ns.lives=lives;ns.lastLoss=S.seq+1}
+  ns.last={id:p.id,v,miss:lower.length};
+  const remain=S.cards.filter(c=>!ns.out[c.id]);
+  const finish=res=>{
+    if(res==='lose')remain.forEach(c=>{ns.out[c.id]={v:mk[c.id],s:'r',n:999}});
+    const rows=S.cards.map(c=>({o:c.o,h:S.hints?.[c.id]||'',v:mk[c.id],s:(ns.out[c.id]||{}).s||'r'})).sort((a,b)=>a.v-b.v);
+    ns.history=[...(S.history||[]),{level:S.level,theme:S.theme,rows}];
+  };
+  if(lives<=0){ns.phase='over';ns.result={win:false,why:`レベル${S.level}でライフが尽きた`};finish('lose')}
+  else if(!remain.length){finish('clear');if(S.level>=MAXLV){ns.phase='over';ns.result={win:true,why:`ライフ${lives}つ残して全レベルクリア`}}else ns.phase='clear'}
+  return ns;
+}
+async function nextLevel(){
+  if(busy||!G||G.phase!=='clear'||meIdx()<0)return;busy=true;renderDock();
+  const lv=G.level,gid=G.gid;
+  try{
+    const ok=await db.tx(`ito/${code}`,S=>S&&S.phase==='clear'&&S.level===lv&&S.gid===gid&&!(S.dealer&&S.dealer.lv===lv+1&&Date.now()-S.dealer.t<20000)?{...S,dealer:{uid,lv:lv+1,t:Date.now()}}:null);
+    if(ok){const s=clone(G);s.dealer=null;await deal(s,lv+1);s.ts=Date.now();
+      await db.tx(`ito/${code}`,S=>S&&S.phase==='clear'&&S.level===lv&&S.dealer&&S.dealer.uid===uid?s:null)}
+  }catch(e){flash('配れませんでした')}
+  busy=false;renderDock();
+}
 async function startGame(){
   const ss=seats.slice(0,10);if(ss.length<2||busy)return;busy=true;
   const s=clone(G);s.gid=(s.gid||0)+1;
@@ -350,14 +371,15 @@ function applyState(ng){
   if(G.pend&&G.pend.n===G.seq)resolve();
 }
 async function loadHand(hk){
-  handKey=hk;myHand=null;const [g,l]=hk.split(':');
+  handKey=hk;myHand=null;handM=null;const [g,l]=hk.split(':');
   for(let t=0;t<10&&!myHand&&handKey===hk;t++){
-    try{const d=await db.doc(`ito/${code}/hands/${uid}_${g}_${l}`).get();if(d.exists)myHand=d.data().cards}catch(e){}
+    try{const d=await db.doc(`ito/${code}/hands/${uid}_${g}_${l}`).get();if(d.exists){myHand=d.data().cards;handM=d.data().m||null}}catch(e){}
     if(!myHand)await sleep(600);
   }
   if(handKey===hk)renderAll();
 }
-setInterval(()=>{if(G&&G.pend&&G.pend.n===G.seq&&G.host===uid)resolve()},1500);
+setInterval(()=>{if(G&&G.pend&&G.pend.n===G.seq)resolve()},700);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&G&&G.pend&&G.pend.n===G.seq)resolve()});
 function enter(c){
   code=c;ls.set('kmRoom',c);gref=db.doc(`ito/${c}`);
   $('#roomPill').hidden=false;$('#roomCode').textContent=c;
@@ -459,7 +481,8 @@ function makeDb(fs,f){
     onSnapshot:(cb,err)=>fs.onSnapshot(r,s=>cb(wrap(s)),err)}};
   const colRef=path=>{const c=fs.collection(f,path);return{path,doc:id=>docRef(path+'/'+id),
     onSnapshot:(cb,err)=>fs.onSnapshot(c,q=>cb({docs:q.docs.map(wrap)}),err)}};
-  return{doc:docRef,collection:colRef};
+  const tx=(path,fn)=>fs.runTransaction(f,async t=>{const r=fs.doc(f,path),x=await t.get(r);const nv=fn(x.exists()?x.data():null);if(nv==null)return false;t.set(r,JSON.parse(JSON.stringify(nv)));return true});
+  return{doc:docRef,collection:colRef,tx};
 }
 async function connect(){
   if(window.tdBackend)return window.tdBackend;
