@@ -502,8 +502,7 @@ function renderDock(){
   if(memo)h+=`<div class="memo">${esc(memo)}</div>`;
   if(G.phase==='roundEnd'||G.phase==='over'){
     const host=solo||G.host===uid,over=G.phase==='over';
-    h+=`<div class="hd">${over?'ゲーム終了':'ラウンド終了'}</div><div class="row"><button class="btn" data-a="rr">結果を見る</button>${host?(over?'<button class="btn hot" data-a="again">もう一度</button>':'<button class="btn go" data-a="next">次のラウンドへ</button>'):''}</div>`;
-    if(!host&&!over)h+='<p class="sub">ホストが次のラウンドを始めます</p>';
+    h+=`<div class="hd">${over?'ゲーム終了':'ラウンド終了'}</div><div class="row"><button class="btn" data-a="rr">結果を見る</button>${over?(host?'<button class="btn hot" data-a="again">もう一度</button>':''):(solo||meI()>=0?'<button class="btn go" data-a="next">次のラウンドへ</button>':'')}</div>`;
     dock.innerHTML=h;return;
   }
   if(me.out){h+='<div class="hd">このラウンドは脱落…</div><p class="sub">次のラウンドで取り返そう</p>';dock.innerHTML=h;return}
@@ -600,7 +599,7 @@ function showRR(){
     return `<div class="r${w?' win':''}" style="--c:${col(j)}"><i></i><span>${pn(j)}${w?' <span class="plus">勝ち ＋1</span>':''}${r.spy===j?' <span class="plus">🗣️＋1</span>':''}</span>${hv!=null?cardHTML(hv):'<span class="sub">脱落</span>'}<span class="tok">♥${p.tokens}</span></div>`}).join('');
   const champ=over?G.result.win.map(j=>G.players[j].name).join('と'):'';
   $('#rrCard').innerHTML=`<h2>${over?`🏆 ${esc(champ)}の優勝！`:`ラウンド${G.round} 結果`}</h2><p>${esc(r.why)}${r.aside!=null?`。伏せ札は「${dn(r.aside)} ${CARDS[r.aside].n}」`:''}</p><div class="rr">${rows}</div>
-  <div class="row">${host?(over?'<button class="btn hot" data-a="again">もう一度</button>':'<button class="btn go" data-a="next">次のラウンドへ</button>'):''}${over?'<button class="btn" data-a="leave">部屋を出る</button>':''}<button class="btn" data-a="rrX">盤面を見る</button></div>`;
+  <div class="row">${over?(host?'<button class="btn hot" data-a="again">もう一度</button>':''):(solo||meI()>=0?'<button class="btn go" data-a="next">次のラウンドへ</button>':'')}${over?'<button class="btn" data-a="leave">部屋を出る</button>':''}<button class="btn" data-a="rrX">盤面を見る</button></div>`;
   $('#rrOv').hidden=false;
 }
 
@@ -665,36 +664,56 @@ function again(){
   if(G.host!==uid)return;gref.set({phase:'lobby',host:uid,gid:G.gid||0,seq:(G.seq||0)+1,ts:Date.now()});
 }
 
-/* ---------- オンライン（ホストが判定） ---------- */
+/* ---------- オンライン（だれの画面でも判定できる。先に名乗り出た1人だけが進める） ---------- */
+const BACKUP_MS=2500,resSeen={};let resolvingAt=0;
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).split('').reverse().join('');
+const dec=x=>JSON.parse(decodeURIComponent(escape(atob(x.split('').reverse().join('')))));
+const amP=()=>!!(G&&G.players&&G.players.some(p=>p.uid===uid));
 async function hostLoad(){
-  const k=code+':'+G.gid;if(hsKey===k&&HS)return HS;
-  try{const d=await db.doc(`love/${code}/master/${uid}_${G.gid}`).get();if(d.exists){HS=d.data();hsKey=k}}catch(e){}
-  return hsKey===k?HS:null;
+  const k=code+':'+G.gid+':'+G.seq;if(hsKey===k&&HS)return HS;
+  try{const d=await db.doc(`love/${code}/master/${uid}_${G.gid}`).get();const v=d.exists&&d.data();if(v&&(v.seq===G.seq||v.seq==null&&G.host===uid)){HS=v;hsKey=k;return HS}}catch(e){}
+  if(amP()){try{const d=await db.doc(`love/${code}/hands/${uid}_${G.gid}`).get();const v=d.exists&&d.data();if(v&&v.x&&v.seq===G.seq){HS=dec(v.x);hsKey=k;return HS}}catch(e){}}
+  return null;
 }
-async function persist(S2){
-  const hid={deck:S2.deck,aside:S2.aside??null,hands:S2.hands,notes:S2.notes};
-  HS=clone(hid);hsKey=code+':'+S2.gid;
-  await Promise.all(S2.players.map(p=>db.doc(`love/${code}/hands/${p.uid}_${S2.gid}`).set({cards:S2.hands[p.uid]||[],notes:S2.notes[p.uid]||[],seq:S2.seq})));
+const claimTurn=(sq,cond)=>db.tx(`love/${code}`,T=>T&&T.seq===sq&&cond(T)&&!(T.res&&T.res.n===sq&&T.res.by!==uid&&Date.now()-T.res.t<9000)?{...T,res:{n:sq,by:uid,t:Date.now()}}:null).catch(()=>false);
+async function persist(S2,claimSeq){
+  const hid={deck:S2.deck,aside:S2.aside??null,hands:S2.hands,notes:S2.notes,seq:S2.seq};
+  const x=enc(hid);
+  HS=clone(hid);hsKey=code+':'+S2.gid+':'+S2.seq;
+  await Promise.all(S2.players.map(p=>db.doc(`love/${code}/hands/${p.uid}_${S2.gid}`).set({cards:S2.hands[p.uid]||[],notes:S2.notes[p.uid]||[],seq:S2.seq,x})));
   await db.doc(`love/${code}/master/${uid}_${S2.gid}`).set(hid);
-  const o=pub(S2);o.host=uid;o.ts=Date.now();await gref.set(o);
+  const o=pub(S2);o.host=(G&&G.host)||uid;o.ts=Date.now();o.res=null;
+  if(claimSeq==null)return gref.set(o);
+  return db.tx(`love/${code}`,T=>T&&T.seq===claimSeq&&T.res&&T.res.by===uid?o:null);
 }
 async function hostDo(fn){
-  if(G.host!==uid||busy)return;busy=true;
-  try{const hs=await hostLoad();if(!hs)throw 'nohs';const S2={...clone(G),...clone(hs)};delete S2.pend;fn(S2);await persist(S2)}catch(e){flash('うまく進められませんでした')}
+  if(busy||!amP())return;busy=true;
+  const sq=G.seq;
+  try{
+    const hs=await hostLoad();if(!hs)throw 'nohs';
+    if(!await claimTurn(sq,T=>T.phase==='roundEnd'))throw 'claimed';
+    const S2={...clone(G),...clone(hs)};delete S2.pend;delete S2.res;fn(S2);await persist(S2,sq);
+  }catch(e){if(e!=='claimed')flash('うまく進められませんでした')}
   busy=false;
 }
+/* 判定：動いた本人とホストはすぐ、ほかの人は少し待ってから代わりに */
 async function resolve(){
-  const p=G.pend;if(!p||G.host!==uid||resolving===G.seq||p.n!==G.seq)return;
-  resolving=G.seq;
+  const p=G.pend;if(!p||p.n!==G.seq||!amP())return;
+  const sq=G.seq;resSeen[sq]=resSeen[sq]||Date.now();
+  if(p.by!==uid&&G.host!==uid&&Date.now()-resSeen[sq]<BACKUP_MS)return;
+  if(resolving===sq&&Date.now()-resolvingAt<9000)return;
+  resolving=sq;resolvingAt=Date.now();
   const hs=await hostLoad();if(!hs){resolving=-1;return}
-  const S2={...clone(G),...clone(hs)};delete S2.pend;
+  if(!await claimTurn(sq,T=>T.pend&&T.pend.n===sq))return;
+  const S2={...clone(G),...clone(hs)};delete S2.pend;delete S2.res;
   try{
     if(S2.players.findIndex(x=>x.uid===p.by)!==S2.turn)throw 'turn';
     p.k==='keep'?keep(S2,{v:p.v}):play(S2,{v:p.v,t:p.t,g:p.g});
-  }catch(e){try{await gref.update({pend:null})}catch(_){}resolving=-1;return}
-  try{await persist(S2)}catch(e){resolving=-1}
+  }catch(e){await db.tx(`love/${code}`,T=>T&&T.seq===sq&&T.res&&T.res.by===uid?{...T,pend:null,res:null}:null).catch(()=>{});resolving=-1;return}
+  try{await persist(S2,sq)}catch(e){resolving=-1}
 }
-setInterval(()=>{if(!solo&&G&&G.pend&&G.pend.n===G.seq&&G.host===uid)resolve()},1500);
+setInterval(()=>{if(!solo&&G&&G.pend&&G.pend.n===G.seq)resolve()},800);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!solo&&G&&G.pend&&G.pend.n===G.seq)resolve()});
 async function startGame(){
   const ss=seats.slice(0,6);if(ss.length<2||busy)return;busy=true;
   const ps=ss.map(x=>({uid:x.uid,name:String(x.name||'だれか').slice(0,8)}));
@@ -832,7 +851,8 @@ function makeDb(fs,f){
     onSnapshot:(cb,err)=>fs.onSnapshot(r,s=>cb(wrap(s)),err)}};
   const colRef=path=>{const c=fs.collection(f,path);return{path,doc:id=>docRef(path+'/'+id),
     onSnapshot:(cb,err)=>fs.onSnapshot(c,q=>cb({docs:q.docs.map(wrap)}),err)}};
-  return{doc:docRef,collection:colRef};
+  const tx=(path,fn)=>fs.runTransaction(f,async t=>{const r=fs.doc(f,path),x=await t.get(r);const nv=fn(x.exists()?x.data():null);if(nv==null)return false;t.set(r,JSON.parse(JSON.stringify(nv)));return true});
+  return{doc:docRef,collection:colRef,tx};
 }
 async function connect(){
   if(window.tdBackend)return window.tdBackend;
