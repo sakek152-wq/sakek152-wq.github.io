@@ -81,7 +81,10 @@ export function copyPositions(src, dst) {
 function movePad(pad, p, input, dt) {
   const b = padBounds(p);
   const x0 = pad.x, y0 = pad.y;
-  if (input && input.active) {
+  if (input && input.active && input.direct) {
+    // オンライン対戦の相手のパドル：受信して補間した位置にそのまま置く
+    pad.x = input.x; pad.y = input.y;
+  } else if (input && input.active) {
     const tx = clamp(input.x, b.x0, b.x1), ty = clamp(input.y, b.y0, b.y1);
     let dx = tx - pad.x, dy = ty - pad.y;
     // 時定数 PAD_FOLLOW で追従（指の更新間隔のガタつきをならし、速度を連続にする）
@@ -145,11 +148,12 @@ function collideWalls(pk, ev) {
 }
 
 /* パックを dt 秒動かす。パドルとの衝突は「連続衝突判定」で、速くてもすり抜けない */
-function stepPuck(s, dt, prev, ev) {
+function stepPuck(s, dt, prev, ev, ghost = -1) {
   const pk = s.puck;
   // 最初に当たるパドルを探す（パドルもこのステップ中に動いている前提で、相対運動で解く）
   let best = 1.01, bp = -1;
   for (let p = 0; p < 2; p++) {
+    if (p === ghost) continue;
     const pad = s.pads[p], a0x = prev[p].x0, a0y = prev[p].y0;
     const d0x = pk.x - a0x, d0y = pk.y - a0y;
     const Dx = pk.vx * dt - (pad.x - a0x), Dy = pk.vy * dt - (pad.y - a0y);
@@ -181,10 +185,11 @@ function stepPuck(s, dt, prev, ev) {
   }
 
   // ステップ終わりの重なり解消（パドルが追いかけて重なった場合など）
-  for (let p = 0; p < 2; p++) separate(s, p, ev);
+  for (let p = 0; p < 2; p++) if (p !== ghost) separate(s, p, ev);
   collideWalls(pk, ev);
   // 壁とパドルに挟まれたら、パドルの方を押し戻す
   for (let p = 0; p < 2; p++) {
+    if (p === ghost) continue;
     const pad = s.pads[p];
     const dx = pk.x - pad.x, dy = pk.y - pad.y, d = Math.hypot(dx, dy);
     if (d < RSUM && d > 1e-6) {
@@ -216,8 +221,11 @@ function separate(s, p, ev) {
   bounceOffPad(pk, pad, nx, ny, ev, p);
 }
 
-/* 1ステップ進める。inputs[p] = { active, x, y }（盤面座標）。発生したイベントの配列を返す */
-export function step(s, inputs, dt) {
+/* 1ステップ進める。inputs[p] = { active, x, y, direct? }（盤面座標）。発生したイベントの配列を返す
+   opt.goals = false のとき：ゴール判定をしない（オンライン対戦で、パックの担当でない側）。
+   パックがゴールの奥に入っても、担当側からの知らせが来るまでゴールの口で止めておく */
+export function step(s, inputs, dt, opt) {
+  const judgeGoals = !opt || opt.goals !== false;
   const ev = [];
   s.tick++;
   const prev = [movePad(s.pads[0], 0, inputs[0], dt), movePad(s.pads[1], 1, inputs[1], dt)];
@@ -245,7 +253,8 @@ export function step(s, inputs, dt) {
   if (s.phase !== 'play') return ev;
 
   const pk = s.puck;
-  stepPuck(s, dt, prev, ev);
+  // opt.ghost：このパドルはパックに当たらない（担当でない側の予測では、相手のパドルとの衝突は担当に任せる）
+  stepPuck(s, dt, prev, ev, opt && opt.ghost != null ? opt.ghost : -1);
   const f = Math.exp(-FRICTION * dt);
   pk.vx *= f; pk.vy *= f;
   if (Math.abs(pk.vx) + Math.abs(pk.vy) < 1.5) { pk.vx = 0; pk.vy = 0; }
@@ -256,15 +265,41 @@ export function step(s, inputs, dt) {
   if (pk.y < -deep) scorer = 0;          // 上のゴール → 下のプレイヤー0の得点
   else if (pk.y > H + deep) scorer = 1;  // 下のゴール → 上のプレイヤー1の得点
   if (scorer >= 0) {
-    s.score[scorer]++;
-    s.lastScorer = scorer;
-    s.server = 1 - scorer;               // 決められた側がサーブ
-    if (s.score[scorer] >= WIN_SCORE) s.winner = scorer;
-    s.phase = 'goal'; s.timer = GOAL_PAUSE;
-    pk.vx = 0; pk.vy = 0;
-    ev.push({ type: 'goal', scorer, score: s.score.slice() });
+    if (judgeGoals) {
+      applyGoal(s, scorer);
+      ev.push({ type: 'goal', scorer, score: s.score.slice() });
+    } else {
+      pk.y = scorer === 0 ? -deep : H + deep; pk.vx = 0; pk.vy = 0;
+    }
   }
   return ev;
+}
+
+/* 得点を記録して「得点後の待ち時間」に入る（オンラインでは相手から知らせが来たときにも呼ぶ）
+   score を渡すと、その値に合わせる（担当側の記録を正とする） */
+export function applyGoal(s, scorer, score) {
+  if (score) s.score = score.slice(); else s.score[scorer]++;
+  s.lastScorer = scorer;
+  s.server = 1 - scorer;                 // 決められた側がサーブ
+  s.winner = s.score[0] >= WIN_SCORE ? 0 : s.score[1] >= WIN_SCORE ? 1 : -1;
+  s.phase = 'goal'; s.timer = GOAL_PAUSE;
+  s.puck.vx = 0; s.puck.vy = 0;
+}
+
+/* パドルを無視して、パックだけを dt 秒進める（壁・摩擦あり、ゴール判定なし）
+   受け取ったパックの状態を「今この瞬間」まで進めて、通信の遅れを埋めるのに使う */
+export function advanceFree(pk, dt) {
+  const n = Math.min(240, Math.ceil(Math.max(0, dt) * 240));
+  if (!n) return pk;
+  const h = dt / n, ev = [], f = Math.exp(-FRICTION * h), deep = PUCK_R * 0.4;
+  for (let i = 0; i < n; i++) {
+    pk.x += pk.vx * h; pk.y += pk.vy * h;
+    collideWalls(pk, ev);
+    pk.vx *= f; pk.vy *= f;
+    if (pk.y < -deep) { pk.y = -deep; pk.vx = pk.vy = 0; }
+    if (pk.y > H + deep) { pk.y = H + deep; pk.vx = pk.vy = 0; }
+  }
+  return pk;
 }
 
 export const CONST = { W, H, PUCK_R, PAD_R, GOAL_W, WIN_SCORE, PUCK_MAX, GOAL_PAUSE, COUNTDOWN };

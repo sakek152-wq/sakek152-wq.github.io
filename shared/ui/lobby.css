@@ -1,0 +1,34 @@
+/* ゲームセンター共通：ロビー画面（ゲーム側の .sheet / .card / .big / .ghost を前提に、ロビー固有の部分だけ） */
+.lobby .lb{text-align:left}
+.lobby .lb h2{text-align:center}
+.lobby .lb .lead{text-align:center}
+.lobby .fld{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.lobby input{font:inherit;font-size:18px;color:var(--ink);background:#0c0b12;border:0;border-radius:12px;padding:12px 14px;box-shadow:0 0 0 1px var(--line);width:100%;-webkit-user-select:text;user-select:text}
+.lobby input:focus{outline:none;box-shadow:0 0 0 2px var(--p1)}
+.lobby .or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px}
+.lobby .or::before,.lobby .or::after{content:"";flex:1;height:1px;background:var(--line)}
+.lobby .join{display:grid;grid-template-columns:1fr auto;gap:8px}
+.lobby .join input{letter-spacing:.3em;text-transform:uppercase;font-weight:800}
+.lobby .join .ghost{padding:0 20px}
+.lobby .err{margin:0;min-height:1.4em;font-size:13px;color:#ffb3a0;text-align:center}
+.lobby .code{display:grid;justify-items:center;background:#0c0b12;border-radius:16px;padding:10px;box-shadow:0 0 0 1px var(--line)}
+.lobby .code small{color:var(--mute);font-size:12px}
+.lobby .code b{font:400 40px/1.1 "Dela Gothic One",system-ui,sans-serif;letter-spacing:.18em}
+.lobby .seats{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.lobby .seats li{display:flex;align-items:center;gap:8px;background:#1e1b28;border-radius:12px;padding:10px 12px;font-weight:800}
+.lobby .seats li i{width:14px;height:14px;border-radius:50%;background:var(--mute)}
+.lobby .seats li.p0 i{background:var(--p0);box-shadow:0 0 10px var(--p0)}
+.lobby .seats li.p1 i{background:var(--p1);box-shadow:0 0 10px var(--p1)}
+.lobby .seats li.empty{color:var(--mute);font-weight:500;background:none;box-shadow:inset 0 0 0 1px var(--line)}
+.lobby .seats em{font-style:normal;font-size:11px;color:var(--mute);background:#0005;border-radius:999px;padding:1px 8px}
+.lobby .net{margin:0;text-align:center;font-size:13px;color:var(--mute)}
+.lobby .net.open{color:#7be3a6}
+.lobby .net.conn::after{content:"";display:inline-block;width:10px;height:10px;margin-left:6px;border-radius:50%;border:2px solid var(--mute);border-top-color:transparent;animation:lbspin .8s linear infinite;vertical-align:-1px}
+@keyframes lbspin{to{transform:rotate(1turn)}}
+.lobby .big:disabled{opacity:.4;box-shadow:none}
+.lobby .tip{text-align:center}
+@media (orientation:landscape) and (max-height:560px){
+  .lobby .card.lb{grid-template-columns:1fr;width:min(420px,100%)}
+  .lobby .card.lb>*{grid-column:1}
+  .lobby .code b{font-size:30px}
+}

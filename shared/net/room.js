@@ -1,0 +1,114 @@
+/* ゲームセンター共通：ルーム（部屋づくり・参加・席・WebRTC接続情報の受け渡し）
+   Firestore の arcade/{CODE} 以下だけを使う。既存4作品のデータ（games・duet・ito・love など）には触れない。
+
+     arcade/{CODE}                { game, host, phase, ts }
+     arcade/{CODE}/seats/{uid}    { name, t }
+     arcade/{CODE}/signal/{uid}   { epoch, kind, sdp, ts }   ← WebRTC の offer / answer
+
+   どのゲームも同じ形で使えるように、返すオブジェクトは「Room インターフェース」にそろえる：
+     room.code / room.uid / room.isHost / room.seats
+     room.onSeats(cb) / room.onRoom(cb)
+     room.signal.send(obj) / room.signal.on(cb)   … 相手からの接続情報を受け取る
+     room.update(fields) / room.leave()
+*/
+
+const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';   // 既存作品と同じ、I と O を除いた24文字
+export const CODE_RE = /^[A-HJ-NP-Z]{4}$/;
+const DAY = 864e5;
+
+export function makeRoomApi({ uid, fs, db }) {
+  const roomRef = c => fs.doc(db, 'arcade', c);
+  const seatRef = (c, u) => fs.doc(db, 'arcade', c, 'seats', u);
+  const sigRef = (c, u) => fs.doc(db, 'arcade', c, 'signal', u);
+  const seatsCol = c => fs.collection(db, 'arcade', c, 'seats');
+
+  async function create({ game, name }) {
+    let code = null, reused = false;
+    for (let i = 0; i < 6 && !code; i++) {
+      const c = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * 24)]).join('');
+      const d = await fs.getDoc(roomRef(c));
+      if (!d.exists()) code = c;
+      else if (Date.now() - (d.data().ts || 0) > DAY) { code = c; reused = true; }
+    }
+    if (!code) throw new Error('busy');
+    await fs.setDoc(roomRef(code), { game, host: uid, phase: 'lobby', ts: Date.now() });
+    if (reused) {
+      // 放置されていた部屋を作り直したとき：前の参加者の席を片付ける（ホストは席を外せる）
+      const old = await fs.getDocs(seatsCol(code));
+      await Promise.allSettled(old.docs.filter(x => x.id !== uid).map(x => fs.deleteDoc(x.ref)));
+    }
+    await fs.setDoc(seatRef(code, uid), { name, t: Date.now() });
+    return { room: await open(code, game) };
+  }
+
+  /* 戻り値：{ room } か { error: 'none' | 'other' | 'full' | 'old' } */
+  async function join({ code, game, name }) {
+    code = String(code || '').toUpperCase();
+    if (!CODE_RE.test(code)) return { error: 'none' };
+    const d = await fs.getDoc(roomRef(code));
+    if (!d.exists()) return { error: 'none' };
+    const r = d.data();
+    if (r.game !== game) return { error: 'other', game: r.game };
+    if (Date.now() - (r.ts || 0) > DAY) return { error: 'old' };
+    const seats = await fs.getDocs(seatsCol(code));
+    const mine = seats.docs.some(s => s.id === uid);
+    if (!mine && seats.size >= 2) return { error: 'full' };
+    await fs.setDoc(seatRef(code, uid), { name, t: mine ? seats.docs.find(s => s.id === uid).data().t : Date.now() });
+    return { room: await open(code, game) };
+  }
+
+  async function open(code, game) {
+    const first = await fs.getDoc(roomRef(code));
+    const room = {
+      code, uid, game,
+      isHost: first.exists() && first.data().host === uid,
+      data: first.exists() ? first.data() : null,
+      seats: [],
+      other: null,
+    };
+    const seatCbs = new Set(), roomCbs = new Set(), sigCbs = new Set();
+    const unsubs = [];
+    unsubs.push(fs.onSnapshot(seatsCol(code), q => {
+      room.seats = q.docs.map(x => ({ uid: x.id, ...x.data() })).sort((a, b) => a.t - b.t);
+      const o = room.seats.find(s => s.uid !== uid);
+      const changed = (o && o.uid) !== (room.other && room.other.uid);
+      room.other = o || null;
+      if (changed) watchSignal();
+      seatCbs.forEach(cb => cb(room.seats));
+    }, () => {}));
+    unsubs.push(fs.onSnapshot(roomRef(code), d => {
+      room.data = d.exists() ? d.data() : null;
+      roomCbs.forEach(cb => cb(room.data));
+    }, () => {}));
+
+    let unSig = null, lastSig = '';
+    function watchSignal() {
+      if (unSig) { unSig(); unSig = null; }
+      if (!room.other) return;
+      unSig = fs.onSnapshot(sigRef(code, room.other.uid), d => {
+        if (!d.exists()) return;
+        const v = d.data(), k = v.epoch + ':' + v.kind;
+        if (k === lastSig) return;
+        lastSig = k;
+        sigCbs.forEach(cb => cb(v));
+      }, () => {});
+    }
+
+    room.onSeats = cb => { seatCbs.add(cb); cb(room.seats); return () => seatCbs.delete(cb); };
+    room.onRoom = cb => { roomCbs.add(cb); if (room.data) cb(room.data); return () => roomCbs.delete(cb); };
+    room.signal = {
+      send: v => fs.setDoc(sigRef(code, uid), { ...v, ts: Date.now() }),
+      on: cb => { sigCbs.add(cb); return () => sigCbs.delete(cb); },
+    };
+    room.update = f => fs.updateDoc(roomRef(code), { ...f, ts: Date.now() });
+    room.leave = async () => {
+      unsubs.forEach(u => u()); if (unSig) unSig();
+      await Promise.allSettled([fs.deleteDoc(sigRef(code, uid)), fs.deleteDoc(seatRef(code, uid))]);
+      if (room.isHost) await fs.deleteDoc(roomRef(code)).catch(() => {});
+    };
+    room.close = () => { unsubs.forEach(u => u()); if (unSig) unSig(); };
+    return room;
+  }
+
+  return { create, join, uid };
+}

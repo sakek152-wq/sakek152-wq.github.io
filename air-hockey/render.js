@@ -14,10 +14,12 @@ export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
   const table = document.createElement('canvas');
   const tctx = table.getContext('2d');
-  const view = { landscape: false, s: 1, ox: 0, oy: 0, w: 0, h: 0, dpr: 1 };
+  const view = { landscape: false, flip: false, s: 1, ox: 0, oy: 0, w: 0, h: 0, dpr: 1 };
   const trail = [];
   const sparks = [];
   let flash = null, shake = 0, pop = null;
+  let labels = { only: null };   // オンラインでは自分の向きの文字だけ出す
+  const sides = () => labels.only == null ? [0, 1] : [labels.only];
 
   function layout(cssW, cssH) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -35,16 +37,24 @@ export function createRenderer(canvas) {
   }
 
   /* 盤面座標 → 画面に描くための変換 */
+  /* view.flip = true のときは盤面を180度回す（オンライン対戦で、上側のプレイヤーが自分を手前に見るため） */
   function setWorld(c, k = 1) {
-    const s = view.s * view.dpr * k, d = view.dpr;
-    if (view.landscape) c.setTransform(0, -s, s, 0, view.ox * d, (view.oy + W * view.s) * d);
-    else c.setTransform(s, 0, 0, s, view.ox * d, view.oy * d);
+    const s = view.s * view.dpr * k, d = view.dpr, f = view.flip;
+    if (view.landscape) {
+      if (f) c.setTransform(0, s, -s, 0, (view.ox + H * view.s) * d, view.oy * d);
+      else c.setTransform(0, -s, s, 0, view.ox * d, (view.oy + W * view.s) * d);
+    } else {
+      if (f) c.setTransform(-s, 0, 0, -s, (view.ox + W * view.s) * d, (view.oy + H * view.s) * d);
+      else c.setTransform(s, 0, 0, s, view.ox * d, view.oy * d);
+    }
   }
   /* 画面座標（CSS px） → 盤面座標 */
   function toWorld(cx, cy) {
     const x = (cx - view.ox) / view.s, y = (cy - view.oy) / view.s;
-    return view.landscape ? { x: W - y, y: x } : { x, y };
+    const w = view.landscape ? { x: W - y, y: x } : { x, y };
+    return view.flip ? { x: W - w.x, y: H - w.y } : w;
   }
+  function setFlip(f) { if (view.flip !== !!f) { view.flip = !!f; drawTable(); } }
 
   function drawTable() {
     const c = tctx;
@@ -139,7 +149,7 @@ export function createRenderer(canvas) {
     c.restore();
   }
 
-  function frame(state, prev, alpha, dt) {
+  function frame(state, prev, alpha, dt, puckOff) {
     const c = ctx;
     c.setTransform(1, 0, 0, 1, 0, 0);
     // 画面揺れ（得点時）
@@ -173,7 +183,8 @@ export function createRenderer(canvas) {
     // パック（得点後の待ち時間は表示しない）
     if (state.phase === 'play' || state.phase === 'count') {
       const sp = Math.hypot(state.puck.vx, state.puck.vy);
-      drawPuck(c, lerp(prev.puck.x, state.puck.x), lerp(prev.puck.y, state.puck.y), sp);
+      const ox = puckOff ? puckOff.x : 0, oy = puckOff ? puckOff.y : 0;
+      drawPuck(c, lerp(prev.puck.x, state.puck.x) + ox, lerp(prev.puck.y, state.puck.y) + oy, sp);
     } else trail.length = 0;
 
     // 火花
@@ -190,21 +201,21 @@ export function createRenderer(canvas) {
     if (state.phase === 'count') {
       const n = Math.ceil(state.timer);
       const big = 1 + (state.timer % 1) * 0.25;
-      for (const p of [0, 1]) text(c, String(n), W / 2, p === 0 ? H * 0.62 : H * 0.38, 110 * big, '#f4efe4', p, 0.9);
+      for (const p of sides()) text(c, String(n), W / 2, p === 0 ? H * 0.62 : H * 0.38, 110 * big, '#f4efe4', p, 0.9);
     }
     if (pop) {
       pop.t -= dt;
       if (pop.t <= 0) pop = null;
       else {
         const a = Math.min(1, pop.t / 0.3), k = 1 + (1 - Math.min(1, (pop.dur - pop.t) / 0.18)) * 0.6;
-        for (const p of [0, 1]) {
+        for (const p of sides()) {
           const mine = pop.p === p;
           text(c, mine ? pop.mine : pop.other, W / 2, p === 0 ? H * 0.6 : H * 0.4, (mine ? 76 : 46) * k, mine ? COLORS[p] : 'rgba(244,239,228,0.7)', p, a);
         }
       }
     }
     if (state.phase === 'over') {
-      for (const p of [0, 1]) {
+      for (const p of sides()) {
         const win = state.winner === p;
         // 中央には「もう一度」ボタンが出るので、文字は少し自陣寄りに
         text(c, win ? 'WIN!' : 'LOSE', W / 2, p === 0 ? H * 0.75 : H * 0.25, win ? 96 : 64, win ? COLORS[p] : 'rgba(244,239,228,0.55)', p);
@@ -214,7 +225,9 @@ export function createRenderer(canvas) {
   }
 
   return {
-    view, layout, toWorld, frame,
+    view, layout, toWorld, frame, setFlip,
+    /* オンライン対戦用：文字を「自分」「相手」で出し分ける */
+    setLabels(l) { labels = l; },
     spark(x, y, color, n = 10, speed = 300) {
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.8);

@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../shared/ui/lobby.css">
 </head><body>
 <div id="field"><canvas id="cv" aria-label="エアホッケーの盤面"></canvas></div>
 
@@ -32,11 +33,22 @@
       <li>パックを相手のゴールへ</li>
       <li>先に<b>5点</b>取ったら勝ち</li>
     </ol>
-    <button id="startBtn" class="big">対戦スタート</button>
+    <button id="startBtn" class="big">1台で対戦</button>
+    <button id="onlineBtn" class="big alt">オンライン対戦</button>
     <div class="row">
       <button id="soundBtn" class="chip" aria-pressed="true">🔊 サウンド ON</button>
     </div>
     <p class="tip">テーブルに置いて、画面の自動回転はオフがおすすめ</p>
+  </div>
+</section>
+
+<div id="netBadge" hidden></div>
+
+<section id="netOverlay" class="sheet" hidden>
+  <div class="card small">
+    <h2 id="netTitle">通信が途切れています</h2>
+    <p class="lead" id="netText">つなぎ直しています…</p>
+    <button id="netQuit" class="ghost">対戦をやめる</button>
   </div>
 </section>
 
@@ -45,6 +57,7 @@
     <h2>一時停止</h2>
     <button id="resumeBtn" class="big">つづける</button>
     <button id="restartBtn" class="ghost">最初からやり直す</button>
+    <p class="lead" id="pauseNote" hidden></p>
     <button id="quitBtn" class="ghost">メニューへ</button>
   </div>
 </section>

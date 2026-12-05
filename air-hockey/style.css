@@ -64,4 +64,11 @@ h2{font:400 24px/1.2 "Dela Gothic One",system-ui,sans-serif;margin:0 0 4px}
   .card.small{width:min(300px,100%);grid-template-columns:1fr;text-align:center}
   .card.small>*{grid-column:1}
 }
+/* オンライン対戦 */
+.big.alt{background:linear-gradient(90deg,#1e8fd0,var(--p1));color:#06141c;box-shadow:0 8px 24px #38c7ff44}
+#netBadge{position:fixed;z-index:5;right:calc(env(safe-area-inset-right) + 8px);top:50%;translate:0 -50%;font-size:11px;font-weight:800;color:var(--mute);background:#1b1d29cc;padding:3px 8px;border-radius:999px;pointer-events:none}
+body.land #netBadge{right:auto;left:calc(50% + 32px);top:calc(env(safe-area-inset-top) + 16px);translate:0 0}
+#netBadge[hidden]{display:none}
+#netOverlay{z-index:12}
+#netBadge.bad{color:#ffb3a0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
