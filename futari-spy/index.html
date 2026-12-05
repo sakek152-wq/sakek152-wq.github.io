@@ -198,6 +198,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 
 let db=null,uid=null,code=null,G=null,gref=null,unG=null,unS=null,unR=null,seats=[],online=false;
 let resolvingAt=0,pendSeen={};
+let pKey=null;
 let myKey=null,keyGid=-1,reveals={},revealed=-1,resolving=-1,remainSent='',showKey=true,busy=false,lastFx='',winSent=-1,passSent=-1,tokSel=9;
 const grid=$('#grid'),dock=$('#dock'),bar=$('#bar'),fx=$('#fx');
 
@@ -318,29 +319,36 @@ function endTurn(s){
   if((s.remain||{})[s.players[o].uid]!==0)s.giver=o;
 }
 function lose(s,why,i){s.phase='over';s.result={win:false,why,i}}
+/* 判定：選んだ本人の画面でも相手の画面でもできる（先に書けた1回だけが有効） */
 async function resolve(){
-  const p=G.pend,m=meIdx();if(!p||!myKey)return;
-  if(resolving===G.seq&&Date.now()-resolvingAt<6000)return;
-  const byIdx=G.players.findIndex(x=>x.uid===p.by);if(byIdx<0||byIdx===m)return;
-  resolving=G.seq;resolvingAt=Date.now();
-  const s=clone(G);s.pend=null;s.seq++;
+  const p=G.pend,m=meIdx();if(!p||m<0||p.n!==G.seq)return;
+  const byIdx=G.players.findIndex(x=>x.uid===p.by);if(byIdx<0)return;
+  const kIdx=1-byIdx,key=byIdx===m?pKey:myKey;if(!key)return;
+  const sq=G.seq;
+  if(resolving===sq&&Date.now()-resolvingAt<6000)return;
+  resolving=sq;resolvingAt=Date.now();
+  try{await db.tx(`duet/${code}`,S=>S&&S.seq===sq&&S.pend&&S.pend.n===sq?judge(S,key,kIdx):null)}catch(e){resolving=-1}
+}
+function judge(S,key,kIdx){
+  const p=S.pend,s=clone(S);s.pend=null;s.seq++;s.ts=Date.now();
   const h=s.hist[s.hist.length-1];
+  const rem=x=>key.filter((k,i)=>k==='g'&&!x.found[i]).length;
   if(p.i<0){if(h)h.r.push({i:-1,k:'s'});endTurn(s)}
   else{
-    const k=myKey[p.i];
+    const k=key[p.i];
     if(s.phase==='sudden'){
       s.hist.push({g:-1,w:'サドンデス',n:'',r:[{i:p.i,k}]});
-      if(k==='g')s.found[p.i]=true;else lose(s,k==='a'?`サドンデスでアウトの「${G.words[p.i]}」を選んでしまった`:`サドンデスで「${G.words[p.i]}」を外した`,p.i);
-    }else if(s.phase==='guess'&&m===s.giver){
+      if(k==='g')s.found[p.i]=true;else lose(s,k==='a'?`サドンデスでアウトの「${S.words[p.i]}」を選んでしまった`:`サドンデスで「${S.words[p.i]}」を外した`,p.i);
+    }else if(s.phase==='guess'&&kIdx===s.giver){
       h.r.push({i:p.i,k});
-      if(k==='g'){s.found[p.i]=true;s.guesses++;if(myRemain(s)===0){h.r.push({i:-2,k:'c'});endTurn(s)}}
-      else if(k==='n'){s.bys[p.i]=(s.bys[p.i]||'')+String(m);endTurn(s)}
-      else lose(s,`アウトの「${G.words[p.i]}」を選んでしまった`,p.i);
-    }else return;
+      if(k==='g'){s.found[p.i]=true;s.guesses++;if(rem(s)===0){h.r.push({i:-2,k:'c'});endTurn(s)}}
+      else if(k==='n'){s.bys[p.i]=(s.bys[p.i]||'')+String(kIdx);endTurn(s)}
+      else lose(s,`アウトの「${S.words[p.i]}」を選んでしまった`,p.i);
+    }else return null;
   }
-  s.remain={...(s.remain||{}),[uid]:myRemain(s)};
+  s.remain={...(s.remain||{}),[S.players[kIdx].uid]:rem(s)};
   winCheck(s);
-  if(!await save(s))resolving=-1;
+  return s;
 }
 function winCheck(s){
   if(s.phase==='over')return;
@@ -411,9 +419,9 @@ function applyState(ng){
   if(!$('#ansOv').hidden)showAnswer();
 }
 async function loadKey(){
-  const g=G.gid;keyGid=g;myKey=null;
+  const g=G.gid;keyGid=g;myKey=null;pKey=null;
   for(let t=0;t<120&&!myKey&&G&&G.gid===g;t++){
-    try{const d=await db.doc(`duet/${code}/keys/${uid}_${g}`).get();if(d.exists)myKey=d.data().key}catch(e){}
+    try{const d=await db.doc(`duet/${code}/keys/${uid}_${g}`).get();if(d.exists){myKey=d.data().key;pKey=d.data().k2||null}}catch(e){}
     if(!myKey)await sleep(t<8?700:2000);
   }
   if(!myKey&&G&&G.gid===g)keyGid=-1;
@@ -431,7 +439,7 @@ function enter(c){
 async function leave(){
   unG?.();unS?.();unR?.();unG=unS=unR=null;
   if(code&&G?.phase==='lobby'){try{await db.doc(`duet/${code}/seats/${uid}`).delete()}catch(e){}}
-  G=null;code=null;seats=[];myKey=null;keyGid=-1;ls.set('fsRoom',null);
+  G=null;code=null;seats=[];myKey=null;pKey=null;keyGid=-1;ls.set('fsRoom',null);
   $('#roomPill').hidden=true;grid.innerHTML='';bar.hidden=true;dock.hidden=true;$('#ansOv').hidden=true;
   showHome();
 }
@@ -461,8 +469,8 @@ async function startGame(){
   const words=shuffle([...WORDS]).slice(0,25),[A,B]=makeKeys();
   s.players=ss.map(x=>({uid:x.uid,name:String(x.name||'だれか').slice(0,8)}));
   try{
-    await db.doc(`duet/${code}/keys/${s.players[0].uid}_${gid}`).set({key:A});
-    await db.doc(`duet/${code}/keys/${s.players[1].uid}_${gid}`).set({key:B});
+    await db.doc(`duet/${code}/keys/${s.players[0].uid}_${gid}`).set({key:A,k2:B});
+    await db.doc(`duet/${code}/keys/${s.players[1].uid}_${gid}`).set({key:B,k2:A});
   }catch(e){busy=false;return flash('地図を配れませんでした')}
   Object.assign(s,{phase:'clue',gid,words,found:Array(25).fill(false),bys:Array(25).fill(''),tokens:tokSel,maxTok:tokSel,giver:rnd(2),clue:null,guesses:0,pend:null,seq:0,remain:{[s.players[0].uid]:9,[s.players[1].uid]:9},hist:[],result:null});
   await save(s);busy=false;
@@ -521,7 +529,7 @@ function showRoom(){
 }
 $('#helpBtn').onclick=()=>{$('#help').hidden=false};
 $('#helpClose').onclick=()=>{$('#help').hidden=true};
-setInterval(()=>{if(!G||!G.words)return;if(G.gid!==keyGid&&meIdx()>=0)loadKey();if(G.pend&&G.pend.n===G.seq){drive();renderDock()}},1500);
+setInterval(()=>{if(!G||!G.words)return;if(G.gid!==keyGid&&meIdx()>=0)loadKey();if(G.pend&&G.pend.n===G.seq){drive();renderDock()}},800);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&G&&G.words){renderGrid();renderDock();drive()}});
 
 /* ---------- Firebase 接続 ---------- */
@@ -537,7 +545,8 @@ function makeDb(fs,f){
     onSnapshot:(cb,err)=>fs.onSnapshot(r,s=>cb(wrap(s)),err)}};
   const colRef=path=>{const c=fs.collection(f,path);return{path,doc:id=>docRef(path+'/'+id),
     onSnapshot:(cb,err)=>fs.onSnapshot(c,q=>cb({docs:q.docs.map(wrap)}),err)}};
-  return{doc:docRef,collection:colRef};
+  const tx=(path,fn)=>fs.runTransaction(f,async t=>{const r=fs.doc(f,path),x=await t.get(r);const nv=fn(x.exists()?x.data():null);if(nv==null)return false;t.set(r,JSON.parse(JSON.stringify(nv)));return true});
+  return{doc:docRef,collection:colRef,tx};
 }
 async function connect(){
   if(window.tdBackend)return window.tdBackend;
