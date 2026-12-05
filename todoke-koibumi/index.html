@@ -191,6 +191,41 @@ button.hc{cursor:pointer}
 .fx .big{font:400 clamp(24px,7vw,40px)/1.1 "Dela Gothic One",sans-serif;color:var(--fc,#fff)}
 .fx .sm{font-size:14px;font-weight:800;opacity:.92;max-width:320px}
 .fx .who{font-size:12px;font-weight:800;color:var(--gold)}
+/* カードの効果の演出（1つずつ） */
+.fx .pane.story{animation:none;min-width:min(300px,86vw);gap:8px}
+.fx .pane.story.first{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+.fx .story .cd{animation:none}
+.fx .story .cd.flipin{animation:flip .5s ease}
+.fx .story .cd.hero{--w:120px}
+.fx .story .cd.sm{--w:34px;box-shadow:0 2px 0 #0004}
+.fx .act{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:var(--mute);margin-bottom:2px}
+.fx .stg{display:flex;align-items:center;justify-content:center;gap:12px;min-height:150px}
+.fx .sl{display:grid;justify-items:center;gap:4px;position:relative}
+.fx .sl .cd{--w:92px}
+.fx .sl>span{font-size:12px;font-weight:800;color:var(--c)}
+.fx .sl.lose .cd{filter:grayscale(.6) brightness(.7);animation:shake .6s}
+.fx .sl.lose::after{content:"脱落";position:absolute;top:34%;left:50%;translate:-50% 0;rotate:-14deg;font:400 22px/1 "Dela Gothic One",sans-serif;color:#ff4d6d;border:3px solid #ff4d6d;border-radius:8px;padding:3px 8px;background:#1b0b15cc;animation:stamp .4s cubic-bezier(.3,1.6,.5,1) both}
+.fx .sl.win .cd{box-shadow:0 0 0 3px var(--gold),0 0 26px #f2c14e99}
+.fx .sl.safe::after{content:"セーフ";position:absolute;top:36%;left:50%;translate:-50% 0;rotate:-10deg;font:400 18px/1 "Dela Gothic One",sans-serif;color:#4fc38a;border:3px solid #4fc38a;border-radius:8px;padding:3px 8px;background:#1b0b15cc;animation:stamp .4s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes stamp{from{transform:scale(2.4);opacity:0}}
+.fx .cd.shiver{animation:shiver .12s linear infinite}
+@keyframes shiver{25%{transform:translate(-2px,1px) rotate(-1deg)}75%{transform:translate(2px,-1px) rotate(1deg)}}
+.fx .cd.drawin{animation:drawin2 .55s cubic-bezier(.3,1.3,.5,1)}
+.fx .cd.drawin.d2{animation-delay:.18s;animation-fill-mode:both}
+@keyframes drawin2{from{transform:translate(-80px,-60px) rotate(-20deg) scale(.6);opacity:0}}
+.fx .cd.swapR{animation:swapR .7s ease-in-out both}.fx .cd.swapL{animation:swapL .7s ease-in-out both}
+@keyframes swapR{50%{transform:translate(60px,-30px) rotate(10deg)}100%{transform:translate(0,0)}}
+@keyframes swapL{50%{transform:translate(-60px,30px) rotate(-10deg)}100%{transform:translate(0,0)}}
+.fx .vs{font:400 22px/1 "Dela Gothic One",sans-serif;color:var(--gold)}
+.fx .bubble{background:#fff;color:#2a1020;font-weight:800;font-size:14px;line-height:1.35;border-radius:16px;padding:10px 12px;position:relative;animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
+.fx .bubble::before{content:"";position:absolute;left:-8px;top:50%;translate:0 -50%;border:8px solid transparent;border-right-color:#fff;border-left:0}
+.fx .eye{font-size:40px;animation:peek 1s ease-in-out infinite alternate}
+@keyframes peek{to{transform:translateX(-14px)}}
+.fx .shield{font-size:72px;animation:shieldin .6s cubic-bezier(.3,1.6,.5,1);filter:drop-shadow(0 0 18px #4fc38a)}
+@keyframes shieldin{from{transform:scale(.2) rotate(-30deg);opacity:0}}
+.fx .cap{font:400 18px/1.35 "Dela Gothic One",sans-serif;min-height:1.4em;max-width:300px}
+.fx .cap.bad{color:#ff8fa8}.fx .cap.good{color:#7be3a6}
+
 .ov{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:14px;background:#14070fdd}
 .ov[hidden]{display:none}
 .card{width:min(440px,100%);max-height:100%;overflow:auto;background:var(--panel);border-radius:22px;padding:20px;display:grid;gap:12px;box-shadow:0 20px 60px #000a}
@@ -325,17 +360,17 @@ function play(S,a){
     case 1:{ev.g=g;const tv=S.hands[S.players[t].uid][0],hit=tv===g;ev.hit=hit;txt+=` → ${N(t)}は「${C(g)}」？ ${hit?'当たり！':'はずれ'}`;if(hit){eliminate(S,t);ev.out.push(t);txt+=`${N(t)}は脱落`}break}
     case 2:{const tv=S.hands[S.players[t].uid][0];note(S,p.uid,{k:'peek',who:t,v:tv});know(S,i,t,tv);txt+=` → ${N(t)}の手札をこっそり見た`;break}
     case 3:{const mv=h[0],tv=S.hands[S.players[t].uid][0];
-      if(mv===tv){txt+=` → ${N(t)}と見せ合って引き分け`;note(S,p.uid,{k:'baron',who:t,v:tv});note(S,S.players[t].uid,{k:'baron',who:i,v:mv});know(S,i,t,tv);know(S,t,i,mv)}
-      else{const lo=mv<tv?i:t,hi=lo===i?t:i;txt+=` → ${N(t)}と見せ合って、${N(lo)}の負け。脱落`;note(S,S.players[lo].uid,{k:'baron',who:hi,v:lo===i?tv:mv});eliminate(S,lo);ev.out.push(lo)}
+      if(mv===tv){ev.tie=true;txt+=` → ${N(t)}と見せ合って引き分け`;note(S,p.uid,{k:'baron',who:t,v:tv});note(S,S.players[t].uid,{k:'baron',who:i,v:mv});know(S,i,t,tv);know(S,t,i,mv)}
+      else{const lo=mv<tv?i:t,hi=lo===i?t:i;ev.lo=lo;txt+=` → ${N(t)}と見せ合って、${N(lo)}の負け。脱落`;note(S,S.players[lo].uid,{k:'baron',who:hi,v:lo===i?tv:mv});eliminate(S,lo);ev.out.push(lo)}
       break}
     case 4:p.prot=true;txt+=' → 次の番まで守られる';break;
-    case 5:{const tp=S.players[t],th=S.hands[tp.uid],dv=th.pop();tp.disc.push(dv);if(dv===0)tp.spy=true;forget(S,t);
+    case 5:{const tp=S.players[t],th=S.hands[tp.uid],dv=th.pop();tp.disc.push(dv);ev.dv=dv;if(dv===0)tp.spy=true;forget(S,t);
       txt+=` → ${t===i?'自分':N(t)}の手札「${C(dv)}」を捨てさせた`;
       if(dv===9){tp.out=true;ev.out.push(t);txt+=`。マドンナだったので${N(t)}は脱落`}
       else{let nv;if(S.deck.length)nv=S.deck.pop();else{nv=S.aside;S.aside=null;S.asideOut=true}th.push(nv);S.deckN=S.deck.length}
       break}
     case 6:{const n=Math.min(2,S.deck.length);if(!n){txt+=' → 山札がなくて効果なし';break}
-      for(let q=0;q<n;q++)h.push(S.deck.pop());S.deckN=S.deck.length;S.phase='chancellor';S.chN=n;forget(S,i);txt+=` → 山札から${n}枚引いて選んでいる`;break}
+      ev.n=n;for(let q=0;q<n;q++)h.push(S.deck.pop());S.deckN=S.deck.length;S.phase='chancellor';S.chN=n;forget(S,i);txt+=` → 山札から${n}枚引いて選んでいる`;break}
     case 7:{const tp=S.players[t],A=S.hands[p.uid],B=S.hands[tp.uid];S.hands[p.uid]=B;S.hands[tp.uid]=A;
       note(S,p.uid,{k:'king',who:t,v:B[0],gave:A[0]});note(S,tp.uid,{k:'king',who:i,v:A[0],gave:B[0]});
       if(S.mem){for(const o in S.mem){const m=S.mem[o],x=m[p.uid],y=m[tp.uid];delete m[p.uid];delete m[tp.uid];if(x!=null)m[tp.uid]=x;if(y!=null)m[p.uid]=y}}
@@ -441,7 +476,7 @@ const cardHTML=(v,cls='',tag='div',attr='')=>{const c=CARDS[v];return `<${tag} c
 const backHTML=(cls='')=>`<div class="cd back2 ${cls}"></div>`;
 const mini=(v,cls='')=>`<span class="mn ${cls}" style="--k:${CARDS[v].col}" title="${CARDS[v].n}"><b>${dn(v)}</b>${CARDS[v].e}</span>`;
 const handHTML=(v,cls='',tag='div',attr='')=>{const c=CARDS[v];return `<${tag} class="hc ${cls}" style="--k:${c.col}" ${attr}><span class="num">${dn(v)}<i>${c.e}</i></span><span class="tx"><b>${c.n}</b><small>${c.s}</small></span>${/\bin\b/.test(cls)?'<span class="newb">引いた！</span>':''}</${tag}>`};
-fx.onclick=()=>{fx.hidden=true;clearTimeout(fx._t);fxBusyUntil=Date.now();if(G&&G.players)setTimeout(renderDock,60)};
+fx.onclick=()=>{storyStop();fx.hidden=true;clearTimeout(fx._t);fxBusyUntil=Date.now();if(G&&G.players)setTimeout(renderDock,60)};
 const steps=t=>String(t||'').split(' → ');
 function fxShow(html,ms,c){fx.innerHTML=`<div class="pane" style="--fc:${c||'#fff'}">${html}<div class="tap">タップで閉じる</div></div>`;fx.hidden=false;clearTimeout(fx._t);fxBusyUntil=Date.now()+(ms||1500);fx._t=setTimeout(()=>{fx.hidden=true},ms||1500)}
 function flash(t){const e=$('#err');if(e&&!$('#lobby').hidden)e.textContent=t;else fxShow(`<div class="sm">${esc(t)}</div>`,1600)}
@@ -554,27 +589,125 @@ function renderDock(){
 function renderAll(){if(!G||!G.players)return;renderOpps();renderTable();renderDock()}
 
 /* ---------- 演出 ---------- */
+/* カードの効果を1つずつ見せる（ストーリーボード）
+   見る人ごとに、知ってよい情報だけで場面を組み立てる：
+   ・ライバル：本人どうしは「自分の札 → 相手の札 → 勝ち負け」。ほかの人には負けた側の札だけがめくれる
+   ・新聞部・転校生：札の中身は本人だけ。ほかの人には裏向きのまま */
+let storyT=[];
+function storyStop(){storyT.forEach(clearTimeout);storyT=[]}
+function storyPlay(frames){
+  storyStop();clearTimeout(fx._t);
+  let t=0;
+  frames.forEach((f,k)=>{storyT.push(setTimeout(()=>{
+    clearTimeout(fx._t);
+    fx.innerHTML=`<div class="pane story${k?'':' first'}" style="--fc:#fff">${f.html}<div class="tap">タップでとばす</div></div>`;fx.hidden=false},t));t+=f.ms});
+  storyT.push(setTimeout(()=>{fx.hidden=true;storyT=[]},t));
+  fxBusyUntil=Date.now()+t;
+  return t;
+}
+function storyFrames(l){
+  const me=meI(),C=x=>CARDS[x].n;
+  const nm=j=>j===me?'あなた':pn(j);
+  const nt=k=>{const ns=myNotes();for(let q=ns.length-1;q>=0;q--){const n=ns[q];if(n.k===k&&n.seq===l.seq-1){lastNote=Math.max(lastNote,n.seq);return n}}return null};
+  const lastDisc=j=>{const d=G.players[j]?.disc||[];return d[d.length-1]};
+  const myHand=()=>(myCards()||[])[0];
+  const slot=(j,inner,cls='')=>`<div class="sl ${cls}" style="--c:${col(j)}"><div class="sc">${inner}</div><span>${nm(j)}</span></div>`;
+  const face=(v,cls='')=>v==null?backHTML(cls):cardHTML(v,cls);
+  const down=(cls='')=>backHTML(cls);
+  const actorSm=`<div class="act">${cardHTML(l.v,'sm')}<span>${nm(l.by)}が「${C(l.v)}」</span></div>`;
+  const F=(stage,cap,ms,capCls='')=>({html:`${actorSm}<div class="stg">${stage}</div><div class="cap ${capCls}">${cap}</div>`,ms});
+  const out=[];
+  if(l.k==='keep'){out.push({html:`<div class="stg">${down('back')}${down('back')}</div><div class="cap">${esc(steps(l.txt)[0])}</div>`,ms:1400});return out}
+  // 1枚目：出したカードが大きくめくれる
+  out.push({html:`<div class="who">${nm(l.by)}の番</div><div class="stg">${cardHTML(l.v,'flipin hero')}</div><div class="cap">${nm(l.by)}が「${C(l.v)}」を出した</div>`,ms:1100});
+  const t=l.t,v=l.v;
+  if(NEEDT.includes(v)&&t==null){out.push(F('',`選べる相手がいなくて、効果なし`,1500));return out}
+  switch(v){
+    case 1:{const g=l.g,hit=!!l.hit;
+      out.push(F(`${slot(t,down())}<div class="bubble">${mini(g)}「${C(g)}」を<br>持っている？</div>`,`${nm(l.by)}の推理`,1300));
+      out.push(F(`${slot(t,down('shiver'))}<div class="bubble">${mini(g)}「${C(g)}」を<br>持っている？</div>`,'…',900));
+      if(hit)out.push(F(slot(t,face(g,'flipin'),'lose'),t===me?'見抜かれた… 脱落':`当たり！ ${pn(t)}は脱落`,1900,'bad'));
+      else if(t===me)out.push(F(slot(t,face(myHand(),'flipin'),'safe'),'はずれ！ セーフ',1500));
+      else out.push(F(slot(t,down(),'safe'),'はずれ',1400));
+      break}
+    case 2:{
+      out.push(F(`${slot(t,down())}<div class="eye">👀</div>`,'こっそりのぞく…',1000));
+      if(l.by===me){const n=nt('peek');out.push(F(slot(t,face(n?n.v:null,'flipin')),'あなただけが見ている',2000))}
+      else if(t===me)out.push(F(slot(t,face(myHand(),'flipin')),'あなたの手札を見られた',1500));
+      else out.push(F(slot(t,down()),`${pn(l.by)}だけが見た`,1100));
+      break}
+    case 3:{const a=l.by,b=t,inv=me===a||me===b,oth=inv?(me===a?b:a):null,tie=!!l.tie,lo=l.lo;
+      const pair=(x,y,mid='<b class="vs">VS</b>')=>`${x}${mid}${y}`;
+      out.push(F(pair(slot(a,down()),slot(b,down())),'手札を見せ合う…',1000));
+      if(inv){
+        const n=nt('baron');
+        const myV=lo===me?lastDisc(me):myHand();
+        const othV=tie?(n&&n.v):(lo===oth?lastDisc(oth):(n&&n.v));
+        const S1=(mv,ov,mc='',oc='')=>me===a?pair(slot(a,mv,mc),slot(b,ov,oc)):pair(slot(a,ov,oc),slot(b,mv,mc));
+        out.push(F(S1(face(myV,'flipin'),down()),`あなたの札は「${myV!=null?C(myV):'？'}」`,1100));
+        out.push(F(S1(face(myV),down('shiver')),'相手の札は…',900));
+        out.push(F(S1(face(myV),face(othV,'flipin')),`${pn(oth)}の札は「${othV!=null?C(othV):'？'}」`,1100));
+        if(tie)out.push(F(S1(face(myV),face(othV),'win','win'),'引き分け！ どちらも残る',1700));
+        else out.push(F(S1(face(myV),face(othV),lo===me?'lose':'win',lo===me?'win':'lose'),lo===me?'あなたの負け… 脱落':`あなたの勝ち！ ${pn(oth)}は脱落`,2000,lo===me?'bad':'good'));
+      }else{
+        out.push(F(pair(slot(a,down('shiver')),slot(b,down('shiver'))),'どっちが大きい…？',1000));
+        if(tie)out.push(F(pair(slot(a,down(),'win'),slot(b,down(),'win')),'引き分け',1500));
+        else{const lv=lastDisc(lo),A=lo===a?slot(a,face(lv,'flipin'),'lose'):slot(a,down(),'win'),B=lo===b?slot(b,face(lv,'flipin'),'lose'):slot(b,down(),'win');
+          out.push(F(pair(A,B),`${pn(lo)}の負け。脱落`,2000,'bad'))}
+      }
+      break}
+    case 4:out.push(F('<div class="shield">🩹</div>','次の自分の番まで守られる',1400,'good'));break;
+    case 5:{const dv=l.dv;
+      out.push(F(slot(t,down()),`${t===l.by?'自分':pn(t)}の札を捨てさせる`,900));
+      if(dv==null){out.push(F('',esc(steps(l.txt).slice(1).join(' → ')),1400));break}
+      out.push(F(slot(t,face(dv,'flipin')),`「${C(dv)}」を捨てた`,1200));
+      if(dv===9)out.push(F(slot(t,face(9),'lose'),`マドンナだった！ ${t===me?'あなた':pn(t)}は脱落`,1900,'bad'));
+      else if(t===me)out.push(F(slot(t,face(myHand(),'drawin')),'新しい札を引いた（あなただけ見えている）',1500));
+      else out.push(F(slot(t,down('drawin')),'山札から1枚引き直した',1000));
+      break}
+    case 6:out.push(F(l.n?`${down('drawin')}${down('drawin d2')}`:'',l.n?`山札から${l.n}枚引いて、選んでいる…`:'山札がなくて効果なし',1400));break;
+    case 7:{const a=l.by,b=t,inv=me===a||me===b;
+      out.push(F(`${slot(a,down())}<b class="vs">⇄</b>${slot(b,down())}`,'手札を交換する',900));
+      out.push(F(`${slot(a,down('swapR'))}<b class="vs">⇄</b>${slot(b,down('swapL'))}`,'',800));
+      if(inv){const n=nt('king');out.push(F(slot(me,face(n?n.v:null,'flipin')),'交換して、これをもらった',1900,'good'))}
+      else out.push(F(`${slot(a,down())}<b class="vs">⇄</b>${slot(b,down())}`,'手札を交換した',900));
+      break}
+    case 9:out.push(F(slot(l.by,face(9),'lose'),l.by===me?'手放してしまった… 脱落':`${pn(l.by)}は手放してしまい脱落`,1900,'bad'));break;
+    default:out.push(F('',v===8?'幼なじみを出した':'うわさ屋を出した',1000));
+  }
+  return out;
+}
 function fxSync(){
   const l=G.last;
   if(fxInit){fxInit=false;lastSeen=l?.seq??-1;const ns=myNotes();lastNote=ns.length?ns[ns.length-1].seq:-1;return}
-  let d=0;
   if(l&&l.seq!=null&&l.seq>lastSeen){
     lastSeen=l.seq;
-    const outs=(l.out||[]).map(j=>G.players[j]?.name).filter(Boolean);
-    const st=steps(l.txt);
-    fxShow(`${cardHTML(l.v)}<div class="l1">${esc(st[0])}</div>${st.slice(1).map(x=>`<div class="res${/脱落/.test(x)?' bad':''}">→ ${esc(x)}</div>`).join('')}`,outs.length?3600:3000,'#fff');
-    d=outs.length?3600:3000;
+    // オンラインでは、自分だけの情報（手札・メモ）が届くのを少し待ってから組み立てる
+    const t0=Date.now();fxBusyUntil=Date.now()+1600;
+    const go=()=>{
+      if(!G||!G.last||G.last.seq!==l.seq)return;
+      if(!solo&&amP()&&(!H||H.seq!==G.seq)&&Date.now()-t0<1500){storyT.push(setTimeout(go,100));return}
+      const d=storyPlay(storyFrames(l));
+      setTimeout(noteFx,d+50);
+      afterStory(d);
+    };
+    storyStop();go();
+    return;
   }
   {const ns=myNotes(),n=ns[ns.length-1];if(n&&n.seq>lastNote)notePending=true}
-  setTimeout(noteFx,d);
+  setTimeout(noteFx,0);
+  afterStory(0);
+}
+function afterStory(d){
   if((G.phase==='roundEnd'||G.phase==='over')&&rrShown!==G.seq){rrShown=G.seq;setTimeout(()=>{if(G&&(G.phase==='roundEnd'||G.phase==='over'))showRR()},d+300)}
 }
 function noteFx(){
   if(!G||!G.players)return;
+  if(storyT.length)return;   // 効果の演出中は出さない（演出の中で見せる。終わったらもう一度呼ばれる）
   const ns=myNotes(),n=ns[ns.length-1];if(!n||n.seq<=lastNote){notePending=false;return}
   lastNote=n.seq;
   const wait=Math.max(0,fxBusyUntil-Date.now());
-  setTimeout(()=>{notePending=false;if(!G||!G.players[n.who])return;const who=pn(n.who);
+  setTimeout(()=>{notePending=false;if(!G||!G.players[n.who]||storyT.length||n.seq<lastNote)return;const who=pn(n.who);
     const head=n.k==='king'?`🔄 ${who}と交換して、これをもらった`:`🤫 ${who}の手札`;
     notePending=false;const v=n.v;if(v==null)return;
     fxShow(`<div class="who">あなただけが見ている</div>${cardHTML(v)}<div class="l1">${head}</div>`,3200,'#fff')},wait);
