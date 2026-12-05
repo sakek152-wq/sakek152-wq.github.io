@@ -42,7 +42,7 @@ export function makeRoomApi({ uid, fs, db }) {
   }
 
   /* 戻り値：{ room } か { error: 'none' | 'other' | 'full' | 'old' } */
-  async function join({ code, game, name }) {
+  async function join({ code, game, name, max = 2 }) {
     code = String(code || '').toUpperCase();
     if (!CODE_RE.test(code)) return { error: 'none' };
     const d = await fs.getDoc(roomRef(code));
@@ -52,7 +52,7 @@ export function makeRoomApi({ uid, fs, db }) {
     if (Date.now() - (r.ts || 0) > DAY) return { error: 'old' };
     const seats = await fs.getDocs(seatsCol(code));
     const mine = seats.docs.some(s => s.id === uid);
-    if (!mine && seats.size >= 2) return { error: 'full' };
+    if (!mine && seats.size >= max) return { error: 'full' };
     await fs.setDoc(seatRef(code, uid), { name, t: mine ? seats.docs.find(s => s.id === uid).data().t : Date.now() });
     return { room: await open(code, game) };
   }

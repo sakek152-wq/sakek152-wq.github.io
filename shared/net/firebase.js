@@ -31,7 +31,10 @@ export function connectFirebase({ timeoutMs = 15000 } = {}) {
       Au.signInAnonymously(auth),
       new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), timeoutMs)),
     ]);
-    const db = Fs.initializeFirestore(app, { ignoreUndefinedProperties: true });
+    // 既存ゲームのページで先に Firebase が起動している場合は、それをそのまま使う（二重起動しない）
+    let db;
+    try { db = Fs.initializeFirestore(app, { ignoreUndefinedProperties: true }); }
+    catch (e) { db = Fs.getFirestore(app); }
     return { uid: cred.user.uid, user: cred.user, fs: Fs, db };
   })();
   cached.catch(() => { cached = null; });

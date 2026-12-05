@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
+<script>/* みんなの部屋から来たときは、前に入っていた部屋へ自動で戻らない（hub-bridge.js が部屋をつくる・入る） */if(/[?&]hub=/.test(location.search))try{localStorage.removeItem('llRoom')}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>とどけ恋文</title>
 <meta name="description" content="手札は1枚、引いて1枚出すだけ。推理と駆け引きで、最後まで恋文を守りぬく2〜6人用カードゲーム。">
@@ -908,4 +909,5 @@ async function connect(){
 })();
 }
 </script>
+<script type="module" src="/shared/hub-bridge.js"></script>
 </body></html>

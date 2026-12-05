@@ -15,6 +15,7 @@ import { connectFirebase } from '../net/firebase.js';
 import { makeRoomApi, CODE_RE } from '../net/room.js';
 import { createPeer } from '../net/peer.js';
 import { makeIceServerGetter } from '../net/turn.js';
+import { HUB_MAX } from '../games.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -36,6 +37,7 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
 
   let api = null, room = null, peer = null, session = null, busy = false, msg = '';
   let msgHandler = null, stateHandler = null, pendingStart = null;
+  let hubCode = null;   // みんなの部屋から来たとき：その部屋をそのまま使う
   const roomKey = 'arcadeRoom:' + game;
 
   async function getApi() {
@@ -76,7 +78,7 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
     el.innerHTML = `<div class="card lb">
       <h2>${esc(title)}</h2>
       <div class="code"><small>部屋コード</small><b>${esc(room.code)}</b></div>
-      <button class="ghost" id="lbShare" type="button">招待リンクを送る</button>
+      ${hubCode ? '' : '<button class="ghost" id="lbShare" type="button">招待リンクを送る</button>'}
       <ul class="seats">${[0, 1].map(i => {
         const s = seats[i];
         if (!s) return `<li class="empty"><i></i>相手を待っています…</li>`;
@@ -85,12 +87,12 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
       <p class="net ${st}">${st === 'wait' ? 'リンクを開いた人が参加すると、自動でつながります'
         : st === 'conn' ? 'つないでいます…' : `つながりました${ms != null ? `（往復 ${ms}ms${peer.relay ? '・中継' : ''}）` : ''}`}</p>
       ${room.isHost
-        ? `<button class="big" id="lbStart" type="button" ${st === 'open' ? '' : 'disabled'}>対戦スタート</button>`
+        ? (hubCode ? `<p class="tip">${st === 'open' ? 'まもなく始まります' : ''}</p>` : `<button class="big" id="lbStart" type="button" ${st === 'open' ? '' : 'disabled'}>対戦スタート</button>`)
         : `<p class="tip">${st === 'open' ? 'ホストが始めるのを待っています' : ''}</p>`}
-      <button class="ghost" id="lbLeave" type="button">部屋を出る</button>
+      <button class="ghost" id="lbLeave" type="button">${hubCode ? '← みんなの部屋へ' : '部屋を出る'}</button>
       <p class="err" role="status">${esc(msg)}</p>
     </div>`;
-    el.querySelector('#lbShare').onclick = async () => {
+    if (el.querySelector('#lbShare')) el.querySelector('#lbShare').onclick = async () => {
       const text = `${title}で遊ぼう！ 部屋コード ${room.code}`;
       try { if (navigator.share) { await navigator.share({ title, text, url: link }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
       try { await navigator.clipboard.writeText(link); flash('リンクをコピーしました'); } catch (e) { flash(link); }
@@ -126,8 +128,10 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
 
   function enterRoom(r) {
     room = r;
-    ls.set(roomKey, JSON.stringify({ code: r.code, t: Date.now() }));
-    if (location.hash.slice(1).toUpperCase() !== r.code) history.replaceState(null, '', '#' + r.code);
+    if (!hubCode) {
+      ls.set(roomKey, JSON.stringify({ code: r.code, t: Date.now() }));
+      if (location.hash.slice(1).toUpperCase() !== r.code) history.replaceState(null, '', '#' + r.code);
+    }
     room.onSeats(() => { if (room !== r) return; syncPeer(); if (!session) renderRoom(); });
     syncPeer();
     renderRoom();
@@ -144,6 +148,8 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
       getIceServers: makeIceServerGetter(api.getIdToken),
       netSim: testing && testing.netSim,
       onState: s => {
+        // みんなの部屋から来たときは、つながったらホストが自動で始める
+        if (hubCode && s === 'open' && !session && room && room.isHost) { setTimeout(() => { if (!session && peer && peer.state === 'open') begin(); }, 600); }
         if (!session) renderRoom();
         stateHandler && stateHandler(s);
       },
@@ -174,6 +180,12 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
 
   async function leave(toForm) {
     try { peer && peer.sendSure({ k: 'bye' }); } catch (e) {}
+    if (hubCode) {
+      // みんなの部屋の席は残したまま戻る
+      const p = peer; peer = null; session = null; room && room.close && room.close(); room = null;
+      setTimeout(() => { try { p && p.close(); } catch (e) {} location.href = '/room/#' + hubCode; }, 200);
+      return;
+    }
     const r = room; room = null; session = null; msgHandler = null; stateHandler = null;
     if (peer) { setTimeout((p => () => p.close())(peer), 200); peer = null; }
     ls.set(roomKey, null);
@@ -200,5 +212,20 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
     } catch (e) { return false; }
   }
 
-  return { show, hide, resume, leave: () => leave(false), get session() { return session; }, get room() { return room; } };
+  /* みんなの部屋（arcade/{CODE}, game: 'hub'）にそのまま入って、その2人でつなぐ */
+  async function joinHub(code) {
+    hubCode = code;
+    el.hidden = false;
+    el.innerHTML = '<div class="card lb"><h2>' + esc(title) + '</h2><p class="net conn">相手とつないでいます…</p></div>';
+    try {
+      const a = await getApi();
+      const r = await a.join({ code, game: 'hub', name: ls.get('tdName') || 'ゲスト', max: HUB_MAX });
+      if (r.error) { el.innerHTML = '<div class="card lb"><h2>' + esc(title) + '</h2><p class="err">みんなの部屋に入れませんでした</p><a class="ghost" style="display:grid;place-items:center;text-decoration:none" href="/room/#' + esc(code) + '">← みんなの部屋へ</a></div>'; return; }
+      enterRoom(r.room);
+    } catch (e) {
+      el.innerHTML = '<div class="card lb"><h2>' + esc(title) + '</h2><p class="err">' + ERR.net + '</p></div>';
+    }
+  }
+
+  return { show, hide, resume, joinHub, get hub() { return hubCode; }, get peer() { return peer; }, leave: () => leave(false), get session() { return session; }, get room() { return room; } };
 }

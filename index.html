@@ -34,6 +34,16 @@ h1{font:400 clamp(32px,7vw,52px)/1.05 "Dela Gothic One",system-ui,sans-serif;mar
 <div class="wrap">
   <h1>ボードゲーム保管庫</h1>
   <p class="lead">URLを開いて、合言葉で友だちと集合。アカウント登録なしで遊べるオンライン対戦のボードゲーム集です。</p>
+<style>
+/* みんなの部屋への入口（ここから追加） */
+.hubcta{margin-top:22px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;text-decoration:none;
+  background:linear-gradient(100deg,#2a2440,#1e1b28 60%);border-radius:20px;padding:16px 18px;box-shadow:0 0 0 1px var(--line),0 14px 34px #0007}
+.hubcta b{display:block;font:400 21px/1.2 "Dela Gothic One",sans-serif}
+.hubcta small{color:var(--mute);font-size:13px}
+.hubcta span{font-weight:800;font-size:15px;padding:11px 18px;border-radius:12px;background:#f4efe4;color:#14121b;white-space:nowrap}
+.hubcta:hover span,.hubcta:focus-visible span{background:#ff6b3d}
+</style>
+  <a class="hubcta" href="/room/"><div><b>みんなの部屋をつくる</b><small>招待は1回だけ。部屋の中でゲームを選んで、続けて遊べる</small></div><span>部屋へ →</span></a>
 
 <style>
 .shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-top:32px}

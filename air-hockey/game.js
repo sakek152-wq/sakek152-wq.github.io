@@ -144,7 +144,7 @@ function pause(fromRemote) {
   if (net && !fromRemote) net.sendPause();
   $('#restartBtn').hidden = !!net;
   $('#pauseNote').hidden = !fromRemote; $('#pauseNote').textContent = '相手が一時停止しました';
-  $('#quitBtn').textContent = net ? '対戦をやめる' : 'メニューへ';
+  $('#quitBtn').textContent = net ? (lobby.hub ? 'みんなの部屋へ' : '対戦をやめる') : 'メニューへ';
   $('#pauseMenu').hidden = false; $('#pauseBtn').hidden = true;
   releaseWake();
 }
@@ -159,6 +159,7 @@ function resume(fromRemote) {
   loop.resume(); requestWake();
 }
 function toMenu() {
+  if (lobby.hub) { if (session) leaveOnline(); else location.href = '/room/#' + lobby.hub; return; }   // みんなの部屋から来たときは部屋へ戻る
   leaveOnline();
   mode = 'menu'; loop.pause(); pads.reset(); releaseWake();
   hideSheets(); $('#pauseBtn').hidden = true;
@@ -214,7 +215,7 @@ function onNetStatus(st) {
       loop.pause();
       $('#netTitle').textContent = '相手が退出しました';
       $('#netText').textContent = '対戦を終了します。';
-      $('#netQuit').textContent = 'メニューへ';
+      $('#netQuit').textContent = lobby.hub ? 'みんなの部屋へ' : 'メニューへ';
       $('#netOverlay').hidden = false;
       break;
   }
@@ -234,7 +235,7 @@ function leaveOnline() {
   const s = session; session = null;
   if (net) net.end(); net = null;
   R.setFlip(false); R.setLabels({ only: null });
-  $('#netBadge').hidden = true; $('#netQuit').textContent = '対戦をやめる';
+  $('#netBadge').hidden = true; $('#netQuit').textContent = lobby.hub ? 'みんなの部屋へ' : '対戦をやめる';
   $('#againBtn').textContent = 'もう一度';
   s.leave();
 }
@@ -279,8 +280,16 @@ loop.start(); loop.pause();   // メニューの裏で盤面を表示してお�
 // 招待リンク（#ABCD）で開いたとき、または対戦中に再読み込みしたとき
 {
   const hc = location.hash.slice(1).toUpperCase();
-  if (/^[A-HJ-NP-Z]{4}$/.test(hc)) openOnline(hc);
-  if (!TESTING) lobby.resume().then(ok => { if (ok) { mode = 'lobby'; hideSheets(); } });
+  const hub = (Q.get('hub') || '').toUpperCase();
+  if (/^[A-HJ-NP-Z]{4}$/.test(hub)) {
+    // みんなの部屋から来た：その部屋の相手と自動でつないで始める
+    mode = 'lobby'; hideSheets(); loop.pause();
+    $('#menuBtn').textContent = 'みんなの部屋へ'; $('#quitBtn').textContent = 'みんなの部屋へ';
+    lobby.joinHub(hub);
+  } else {
+    if (/^[A-HJ-NP-Z]{4}$/.test(hc)) openOnline(hc);
+    if (!TESTING) lobby.resume().then(ok => { if (ok) { mode = 'lobby'; hideSheets(); } });
+  }
 }
 
 // 動作確認用（ブラウザのコンソールから状態を見られる）

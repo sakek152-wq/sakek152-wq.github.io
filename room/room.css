@@ -1,0 +1,43 @@
+/* みんなの部屋：保管庫のトップと同じ「夜の棚」の世界観 */
+:root{color-scheme:dark;--bg:#14121b;--ink:#f4efe4;--mute:#a8a2b6;--line:#2e2a3a;--card:#1e1b28;--hot:#ff6b3d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#2a2440,transparent 60%),var(--bg);color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;min-height:100dvh}
+.wrap{max-width:560px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.back{color:var(--mute);font-size:14px;text-decoration:none}
+h1{font:400 clamp(30px,8vw,40px)/1.1 "Dela Gothic One",system-ui,sans-serif;margin:10px 0 0}
+h2{font:400 20px/1.2 "Dela Gothic One",system-ui,sans-serif;margin:22px 0 10px}
+.lead{color:var(--mute);margin:8px 0 18px;font-size:14px}
+.mute{color:var(--mute)}
+.panel{background:var(--card);border-radius:20px;padding:16px;box-shadow:0 0 0 1px var(--line);display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+input{font:inherit;font-size:18px;color:var(--ink);background:#0c0b12;border:0;border-radius:12px;padding:12px 14px;box-shadow:0 0 0 1px var(--line);width:100%}
+input:focus{outline:none;box-shadow:0 0 0 2px var(--hot)}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+.big{min-height:52px;border-radius:14px;font-weight:800;font-size:17px;color:#16120c;background:linear-gradient(90deg,var(--hot),#ffb03d)}
+.ghost{min-height:46px;border-radius:12px;background:#14121b;box-shadow:0 0 0 1px var(--line);font-weight:800;padding:0 16px}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.join{display:grid;grid-template-columns:1fr auto;gap:8px}
+.join input{letter-spacing:.3em;text-transform:uppercase;font-weight:800}
+.err{margin:0;min-height:1.3em;font-size:13px;color:#ffb3a0;text-align:center}
+.code{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.code b{font:400 34px/1 "Dela Gothic One",system-ui,sans-serif;letter-spacing:.16em}
+.code small{display:block;color:var(--mute);font-size:12px}
+.members{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.members li{background:#14121b;border-radius:999px;padding:5px 12px;font-weight:800;font-size:14px;box-shadow:0 0 0 1px var(--line)}
+.members li.me{box-shadow:0 0 0 2px var(--hot)}
+.members em{font-style:normal;font-size:11px;color:var(--mute);margin-left:4px}
+.now{background:linear-gradient(90deg,#2a2440,#1e1b28);border-radius:16px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 0 0 1px var(--line)}
+.genre{color:var(--mute);font-size:13px;margin:14px 0 8px;font-weight:800}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.game{position:relative;text-align:left;background:var(--card);border-radius:16px;padding:12px;box-shadow:0 0 0 1px var(--line);display:grid;gap:2px;min-height:108px}
+.game::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;border-radius:16px 0 0 16px;background:var(--c)}
+.game i{font-style:normal;font-size:26px}
+.game b{font-size:16px}
+.game span{font-size:12px;color:var(--mute)}
+.game small{font-size:11px;color:var(--c);font-weight:800}
+.game:not(:disabled):active{transform:scale(.98)}
+.game:disabled{opacity:.42;cursor:default}
+.hint{font-size:13px;color:var(--mute);text-align:center;margin:10px 0 0}
+.leave{margin-top:22px;width:100%}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));translate:-50% 0;background:#f4efe4;color:#14121b;font-weight:800;padding:10px 16px;border-radius:999px;box-shadow:0 10px 30px #000a;z-index:9}

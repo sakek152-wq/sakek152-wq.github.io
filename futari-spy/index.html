@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
+<script>/* みんなの部屋から来たときは、前に入っていた部屋へ自動で戻らない（hub-bridge.js が部屋をつくる・入る） */if(/[?&]hub=/.test(location.search))try{localStorage.removeItem('fsRoom')}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ふたりスパイ</title>
 <meta name="description" content="ふたりで協力するワード推理ゲーム。ひと言のヒントで、相手に15枚の正解を見つけてもらおう。">
@@ -601,4 +602,5 @@ async function connect(){
 })();
 }
 </script>
+<script type="module" src="/shared/hub-bridge.js"></script>
 </body></html>
