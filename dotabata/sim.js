@@ -405,11 +405,12 @@ export function moveChef(world, ch, inp, dt, other) {
   ch.vx += (tx - ch.vx) * Math.min(1, k * dt);
   ch.vy += (ty - ch.vy) * Math.min(1, k * dt);
   if (Math.hypot(inp.x, inp.y) > 0.2) { const m = Math.hypot(inp.x, inp.y); ch.dx = inp.x / m; ch.dy = inp.y / m; }
-  ch.x += ch.vx * dt; collide(world, ch, 'x');
-  ch.y += ch.vy * dt; collide(world, ch, 'y');
-  if (other) {   // 相手のコックとはぶつかる（押し合う）
+  // 速いときは細かく分けて動かす（すり抜け防止）
+  const n = Math.max(1, Math.ceil(Math.hypot(ch.vx, ch.vy) * dt / (CHEF_R * 0.5)));
+  for (let q = 0; q < n; q++) { ch.x += ch.vx * dt / n; ch.y += ch.vy * dt / n; collide(world, ch); }
+  if (other) {   // 相手のコックとはぶつかる（押し合う。押される量は少しずつ）
     const ddx = ch.x - other.x, ddy = ch.y - other.y, d = Math.hypot(ddx, ddy), min = CHEF_R * 2;
-    if (d > 0.0001 && d < min) { ch.x += ddx / d * (min - d); ch.y += ddy / d * (min - d); collide(world, ch, 'x'); collide(world, ch, 'y'); }
+    if (d > 0.0001 && d < min) { const push = Math.min(min - d, 0.08); ch.x += ddx / d * push; ch.y += ddy / d * push; collide(world, ch); }
   }
   unstick(world, ch);
   // ワープの床：乗った瞬間にもう片方へ（着いた床から一度降りるまでは戻らない）
@@ -418,23 +419,41 @@ export function moveChef(world, ch, inp, dt, other) {
     if (ch.warpLock !== here) { const to = P[here === 'a' ? 'b' : 'a']; ch.x = to.x; ch.y = to.y; ch.warpLock = here === 'a' ? 'b' : 'a'; ch.warped = (ch.warped || 0) + 1; }
   } else ch.warpLock = null;
 }
-function collide(world, ch, axis) {
+// 壁・台とのぶつかり：重なった分だけ、いちばん近い向きへ押し戻す（大きく飛ばされない）。
+// 壁に沿ってはすべるように、壁に向かう速さだけを消す
+function collide(world, ch) {
   const r = CHEF_R;
-  for (let yy = Math.floor(ch.y - r); yy <= Math.floor(ch.y + r); yy++) for (let xx = Math.floor(ch.x - r); xx <= Math.floor(ch.x + r); xx++) {
-    if (!isSolid(tileAt(world, xx, yy))) continue;
-    const nx = Math.max(xx, Math.min(ch.x, xx + 1)), ny = Math.max(yy, Math.min(ch.y, yy + 1));
-    const ddx = ch.x - nx, ddy = ch.y - ny, d = Math.hypot(ddx, ddy);
-    if (d >= r) continue;
-    if (axis === 'x') { if (ch.vx > 0) ch.x = xx - r; else if (ch.vx < 0) ch.x = xx + 1 + r; else if (d > 0) ch.x += ddx / d * (r - d); ch.vx = 0; }
-    else { if (ch.vy > 0) ch.y = yy - r; else if (ch.vy < 0) ch.y = yy + 1 + r; else if (d > 0) ch.y += ddy / d * (r - d); ch.vy = 0; }
+  for (let it = 0; it < 4; it++) {
+    let moved = false;
+    for (let yy = Math.floor(ch.y - r); yy <= Math.floor(ch.y + r); yy++) for (let xx = Math.floor(ch.x - r); xx <= Math.floor(ch.x + r); xx++) {
+      if (!isSolid(tileAt(world, xx, yy))) continue;
+      const nx = Math.max(xx, Math.min(ch.x, xx + 1)), ny = Math.max(yy, Math.min(ch.y, yy + 1));
+      const dx = ch.x - nx, dy = ch.y - ny, d = Math.hypot(dx, dy);
+      if (d >= r - 1e-6) continue;
+      if (d > 1e-6) {
+        const push = r - d; ch.x += dx / d * push; ch.y += dy / d * push;
+        const vn = (ch.vx * dx + ch.vy * dy) / d; if (vn < 0) { ch.vx -= vn * dx / d; ch.vy -= vn * dy / d; }
+      } else {
+        // 体の中心が台の中に入ってしまった（動く台など）：いちばん近い辺の外へ
+        const L = ch.x - xx, Rr = xx + 1 - ch.x, T = ch.y - yy, B = yy + 1 - ch.y, m = Math.min(L, Rr, T, B);
+        if (m === L) ch.x = xx - r; else if (m === Rr) ch.x = xx + 1 + r; else if (m === T) ch.y = yy - r; else ch.y = yy + 1 + r;
+      }
+      moved = true;
+    }
+    if (!moved) break;
   }
 }
-// 動くカウンターに挟まれたときなど：いちばん近い床へ出す
+// それでも台の中にいるとき（動く台に挟まれた等）：となりの床へ、いちばん近い位置に出す
 function unstick(world, ch) {
   const cx = Math.floor(ch.x), cy = Math.floor(ch.y);
   if (!isSolid(tileAt(world, cx, cy))) return;
   let best = null, bd = 1e9;
-  for (let yy = cy - 2; yy <= cy + 2; yy++) for (let xx = cx - 2; xx <= cx + 2; xx++) {
+  for (let yy = cy - 1; yy <= cy + 1; yy++) for (let xx = cx - 1; xx <= cx + 1; xx++) {
+    if (isSolid(tileAt(world, xx, yy))) continue;
+    const px = Math.max(xx + CHEF_R, Math.min(ch.x, xx + 1 - CHEF_R)), py = Math.max(yy + CHEF_R, Math.min(ch.y, yy + 1 - CHEF_R));
+    const d = Math.hypot(px - ch.x, py - ch.y); if (d < bd) { bd = d; best = [px, py]; }
+  }
+  if (!best) for (let yy = cy - 2; yy <= cy + 2; yy++) for (let xx = cx - 2; xx <= cx + 2; xx++) {
     if (isSolid(tileAt(world, xx, yy))) continue;
     const d = Math.hypot(xx + 0.5 - ch.x, yy + 0.5 - ch.y); if (d < bd) { bd = d; best = [xx + 0.5, yy + 0.5]; }
   }
