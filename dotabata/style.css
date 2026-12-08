@@ -54,7 +54,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .banner.green{background:linear-gradient(#3fd486,#21a366);box-shadow:0 6px 0 #156b42,0 14px 30px #0005}
 .banner[hidden]{display:none}
 .count{position:absolute;inset:0;display:grid;place-items:center;white-space:nowrap;font:400 clamp(56px,18vmin,96px)/1 "Dela Gothic One",sans-serif;color:#fff;-webkit-text-stroke:3px #4a2c1a;text-shadow:0 6px 0 #4a2c1a;pointer-events:none;z-index:3}
-.count.go{font-size:clamp(36px,10vmin,64px);color:#ffd34d}
+.count.cgo{font-size:clamp(36px,10vmin,64px);color:#ffd34d}
 .count[hidden]{display:none}
 .why{position:absolute;left:50%;bottom:8px;translate:-50% 0;max-width:92%;background:#fff;color:var(--ink);font-weight:800;font-size:13px;padding:8px 14px;border-radius:12px;box-shadow:0 4px 0 #e0a0a0,0 0 0 2px #ff8a8a;white-space:nowrap;animation:whyin .25s cubic-bezier(.3,1.6,.5,1);z-index:3;pointer-events:none}
 .why[hidden]{display:none}
@@ -130,3 +130,83 @@ h2{font:400 22px/1.2 "Dela Gothic One",sans-serif;margin:0}
 @keyframes shake{25%{rotate:-2.5deg}75%{rotate:2.5deg}}
 @keyframes whyin{from{scale:.6;opacity:0}}
 @keyframes bannerin{0%{scale:2.4;opacity:0}12%{scale:1;opacity:1}80%{opacity:1}100%{opacity:0;translate:-50% -20px}}
+
+/* ---------- タイトル ---------- */
+.screen{position:fixed;inset:0;z-index:9;overflow:auto;touch-action:pan-y;padding:calc(var(--sat) + 14px) calc(var(--sar) + 18px) calc(var(--sab) + 18px) calc(var(--sal) + 18px)}
+.screen[hidden]{display:none}
+.title{background:radial-gradient(90% 55% at 50% 32%,#ffd98a,#ff8f45 55%,#e0532a);display:grid;grid-template-rows:1fr auto;justify-items:center}
+.logo{align-self:center;text-align:center;position:relative;z-index:2}
+.logo h1{font:400 clamp(46px,14vw,64px)/1.02 "Dela Gothic One",sans-serif;color:#fff;margin:0;text-shadow:0 5px 0 #b5361a,0 12px 24px #0004;rotate:-4deg;animation:logo 2.6s ease-in-out infinite}
+.logo p{margin:14px 0 0;color:#fff;font-weight:800;font-size:15px;text-shadow:0 2px 0 #b5361a}
+.tdish{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tdish img{position:absolute;width:78px;filter:drop-shadow(0 8px 6px #0004);animation:hop 2.2s ease-in-out infinite}
+.tmenu{width:min(400px,100%);display:grid;gap:12px;position:relative;z-index:2}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.go.big{min-height:64px;font-size:24px}
+.txt{background:none;color:#fff;font-weight:800;font-size:14px;padding:6px;text-shadow:0 1px 0 #0004}
+.title .ghost{color:#5a2a1a}
+
+/* ---------- マップと難しさ ---------- */
+.pick{background:radial-gradient(120% 70% at 50% 0%,#fff1d8,#f9dcb0 55%,#efc28a);display:grid;align-content:start;gap:12px}
+.phead{display:flex;align-items:center;gap:10px}
+.phead h2{font-size:24px}
+.back{width:44px;height:44px;border-radius:14px;background:#fff;box-shadow:0 4px 0 #d9a46a;font:800 20px sans-serif}
+.back:active{translate:0 3px;box-shadow:0 1px 0 #d9a46a}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#fff;border-radius:16px;padding:5px;box-shadow:0 4px 0 #d9a46a}
+.seg button{min-height:48px;border-radius:12px;font-weight:800;font-size:15px;color:var(--mute);display:grid;line-height:1.2}
+.seg button small{font-size:10px;font-weight:800}
+.seg button[aria-checked="true"]{color:#fff;background:linear-gradient(#ff8a5c,#ff6b3d);box-shadow:0 3px 0 #c2410c}
+.seg button[data-d="easy"][aria-checked="true"]{background:linear-gradient(#5fd98f,#2fbf6b);box-shadow:0 3px 0 #1e8f4f}
+.seg button[data-d="hard"][aria-checked="true"]{background:linear-gradient(#ff6b7a,#e9364a);box-shadow:0 3px 0 #a61e32}
+.tutcard{text-align:left;display:grid;gap:2px;background:linear-gradient(100deg,#fff,#fff6e0);border-radius:18px;padding:12px 16px;box-shadow:0 0 0 3px #ffd34d,0 5px 0 #d9a46a;position:relative}
+.tutcard b{font:400 18px "Dela Gothic One",sans-serif}
+.tutcard span{font-size:12px;font-weight:800;color:var(--mute)}
+.tutcard .tb{position:absolute;right:12px;top:-10px;background:#ffd34d;color:#5a3a00;border-radius:999px;padding:2px 10px;font-size:11px}
+.tutcard.done{box-shadow:0 5px 0 #d9a46a}.tutcard.done .tb{display:none}
+.tutcard:active{translate:0 4px}
+.mp .mb{grid-row:1/3;display:grid;justify-items:end;gap:2px}
+.mp .mb em{grid-row:auto}
+.mp .stars-s{font-size:11px;letter-spacing:-1px;color:#e0a400}
+
+/* ---------- あそびかた ---------- */
+.how2{text-align:center}
+.pages{min-height:300px;display:grid}
+.pg{display:grid;gap:10px;align-content:start;justify-items:center;animation:tkin .3s}
+.pg[hidden]{display:none}
+.pg .art{display:flex;gap:6px;align-items:center;justify-content:center;min-height:120px;background:#fbf1e2;border-radius:18px;width:100%;padding:10px}
+.pg .art img{width:58px}
+.pg .art .ar{font:800 22px sans-serif;color:var(--mute)}
+.pg .art .bt{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;color:#fff;font:400 13px "Dela Gothic One";box-shadow:0 5px 0 #c2410c;background:radial-gradient(circle at 38% 30%,#ffb07a,#ff6b3d 70%)}
+.pg .art .bt.b{background:radial-gradient(circle at 38% 30%,#8fd0ff,#2f9bff 70%);box-shadow:0 5px 0 #1b62a8}
+.pg h3{margin:0;font:400 20px "Dela Gothic One",sans-serif}
+.pg p{margin:0;color:var(--mute);font-weight:800;font-size:14px;line-height:1.6}
+.dots{display:flex;gap:6px;justify-content:center}
+.dots i{width:8px;height:8px;border-radius:50%;background:#e2c29b}.dots i.on{background:var(--hot);width:20px;border-radius:4px}
+
+/* ---------- 設定 ---------- */
+.sl{display:grid;grid-template-columns:7em 1fr 2.6em;align-items:center;gap:10px;font-weight:800}
+.sl output{text-align:right;color:var(--mute);font-size:13px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--hot) var(--v,50%),#ead8c0 0);touch-action:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 3px 0 #c9a77e,0 0 0 2px #ff6b3d}
+.tg{display:flex;align-items:center;justify-content:space-between;font-weight:800;min-height:44px}
+.tg input{position:absolute;opacity:0;pointer-events:none}
+.tg i{width:52px;height:30px;border-radius:15px;background:#ead8c0;position:relative;transition:background .2s}
+.tg i::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 3px #0003;transition:translate .2s}
+.tg input:checked + i{background:var(--ok)}.tg input:checked + i::after{translate:22px 0}
+
+/* ---------- ベスト記録 ---------- */
+.bt3{width:100%;border-collapse:separate;border-spacing:0 6px;font-weight:800;font-size:14px}
+.bt3 th{font-size:11px;color:var(--mute)}
+.bt3 td{background:#fbf1e2;padding:8px;text-align:center}.bt3 td:first-child{text-align:left;border-radius:10px 0 0 10px}.bt3 td:last-child{border-radius:0 10px 10px 0}
+
+/* ---------- 結果 ---------- */
+.result{background:radial-gradient(90% 60% at 50% 20%,#fff1c9cc,#ffc95ccc 60%,#ff9f43cc)}
+.res{padding-top:40px;text-align:center}
+.stars{display:flex;justify-content:center;gap:6px;margin-top:-76px}
+.stars i{width:62px;height:62px;background:#e9d9c2;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);scale:.85}
+.stars i:nth-child(2){translate:0 -14px;scale:1}
+.stars i.on{background:linear-gradient(#ffe066,#ffb703);animation:starin .5s cubic-bezier(.3,1.8,.5,1) both}
+.best.new{display:inline-block;justify-self:center;background:linear-gradient(90deg,#ff4d6d,#ffb03d);color:#fff;padding:6px 16px;border-radius:999px;rotate:-3deg;font:400 17px "Dela Gothic One",sans-serif;animation:pop .5s .9s both}
+@keyframes logo{50%{rotate:-1deg;scale:1.03}}
+@keyframes hop{50%{translate:0 -14px}}
+@keyframes starin{from{scale:0;rotate:-90deg}}

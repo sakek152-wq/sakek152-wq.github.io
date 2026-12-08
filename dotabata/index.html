@@ -36,24 +36,52 @@
 </div>
 </div>
 
-<section class="sheet" id="menu" hidden>
-  <div class="card">
-    <h1>ドタバタ料理店</h1>
-    <p class="lead">2人で注文をさばけ！ <b>90秒</b>で何品出せるか。</p>
-    <ol class="how">
-      <li><b>✋</b> 箱から食材を取る・台に置く・皿にのせる</li>
-      <li><b>🔪</b> まな板の前で押しっぱなし＝切る（消火器を持っているときは消火）</li>
-      <li>コンロで焼く・煮る。放っておくと<b>焦げて火事</b>に！</li>
-      <li>注文どおりに皿へ盛って、<b>🛎️ 提供口</b>へ</li>
-    </ol>
-    <div class="maps" id="maps"></div>
-    <p class="note" id="menuNote"></p>
-    <button class="ghost" id="menuQuit" type="button">やめて、ゲーム一覧へ</button>
+<section class="screen title" id="title" hidden>
+  <div class="tdish" id="tDish"></div>
+  <div class="logo"><h1>ドタバタ<br>料理店</h1><p id="tSub">2人で注文をさばけ！ 90秒勝負</p></div>
+  <div class="tmenu">
+    <button class="go big" id="tStart" type="button">はじめる</button>
+    <div class="two"><button class="ghost" id="tHow" type="button">📖 あそびかた</button><button class="ghost" id="tSet" type="button">⚙️ 設定</button></div>
+    <button class="ghost" id="tBest" type="button">🏆 ベスト記録</button>
+    <button class="txt" id="tQuit" type="button">← ゲーム一覧へ</button>
   </div>
 </section>
 
-<section class="sheet" id="result" hidden>
+<section class="screen pick" id="menu" hidden>
+  <div class="phead"><button class="back" id="mBack" type="button" aria-label="もどる">←</button><h2>マップと難しさ</h2></div>
+  <div class="seg" id="diffSeg" role="radiogroup" aria-label="難しさ"></div>
+  <button class="tutcard" id="tutCard" type="button"><span class="tb">はじめての人に</span><b>チュートリアル</b><span>サラダを1品つくって出す（時間制限なし）</span></button>
+  <div class="maps" id="maps"></div>
+  <p class="note" id="menuNote"></p>
+</section>
+
+<section class="sheet" id="howto" hidden>
+  <div class="card how2">
+    <div class="pages" id="howPages"></div>
+    <div class="dots" id="howDots"></div>
+    <div class="two"><button class="ghost" id="howPrev" type="button">もどる</button><button class="go" id="howNext" type="button">次へ</button></div>
+  </div>
+</section>
+
+<section class="sheet" id="settings" hidden>
   <div class="card">
+    <h2>設定</h2>
+    <label class="sl">🎵 BGM<input type="range" id="sBgm" min="0" max="100" step="5"><output id="oBgm"></output></label>
+    <label class="sl">🔔 効果音<input type="range" id="sSe" min="0" max="100" step="5"><output id="oSe"></output></label>
+    <label class="tg"><span>🔇 音をすべて消す</span><input type="checkbox" id="sMute"><i></i></label>
+    <label class="tg"><span>👉 次の行動の案内</span><input type="checkbox" id="sGuide"><i></i></label>
+    <label class="tg"><span>📳 振動</span><input type="checkbox" id="sVib"><i></i></label>
+    <button class="go" id="sClose" type="button">とじる</button>
+  </div>
+</section>
+
+<section class="sheet" id="bestSheet" hidden>
+  <div class="card"><h2>🏆 ベスト記録</h2><div id="bestTable"></div><button class="go" id="bClose" type="button">とじる</button></div>
+</section>
+
+<section class="sheet result" id="result" hidden>
+  <div class="card res">
+    <div class="stars" id="rStars"><i></i><i></i><i></i></div>
     <p class="mapname" id="rMap"></p>
     <h2 class="big-num"><span id="rServed">0</span><small>品</small></h2>
     <p class="best" id="rBest"></p>

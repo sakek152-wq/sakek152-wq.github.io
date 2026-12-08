@@ -7,7 +7,7 @@
 import { createLoop } from '../shared/game/loop.js';
 import { createLobby } from '../shared/ui/lobby.js';
 import { createPause } from '../shared/ui/pause.js';
-import { createWorld, step, grab, moveChef, facing, isSolid, tileAt, pack, unpack, remain, DUR } from './sim.js';
+import { createWorld, step, grab, moveChef, facing, isSolid, tileAt, pack, unpack, remain, DUR, DIFF } from './sim.js';
 import { MAPS, RECIPES, mapById } from './maps.js';
 import { createRenderer } from './render.js';
 import { createControls } from './input.js';
@@ -21,6 +21,10 @@ const Q = new URLSearchParams(location.search);
 const HUB = (Q.get('hub') || '').toUpperCase();
 const SOLO = Q.has('solo');
 
+/* ---------- 設定 ---------- */
+const SET = Object.assign({ bgm: 60, se: 80, mute: false, guide: true, vib: true }, (() => { try { return JSON.parse(ls.get('dtSet') || '{}'); } catch (e) { return {}; } })());
+const saveSet = () => ls.set('dtSet', JSON.stringify(SET));
+
 /* ---------- 音 ---------- */
 const sound = (() => {
   let ac = null;
@@ -28,6 +32,7 @@ const sound = (() => {
   const tone = (f, d, type = 'square', v = 0.06, w = 0, slide = 0) => {
     if (!ac) return; const t = ac.currentTime + w, o = ac.createOscillator(), g = ac.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d);
+    v = v * (SET.mute ? 0 : SET.se / 80); if (v <= 0) return;
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.02);
   };
   return {
@@ -48,7 +53,7 @@ const sound = (() => {
     over() { [784, 659, 523].forEach((f, i) => tone(f, 0.25, 'triangle', 0.08, i * 0.18)); },
   };
 })();
-const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+const buzz = p => { if (!SET.vib) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 
 /* ---------- 状態 ---------- */
 const canvas = $('#cv'), R = createRenderer(canvas);
@@ -100,6 +105,7 @@ const loop = createLoop({
       if (isHost && (sendW += dt) >= 1 / 15) { sendW = 0; sendWorld(false); }
     }
     if ((saveT += dt) > 1) { saveT = 0; save(); }
+    tutCheck();
     effects();
   },
   render(alpha, el) { draw(); },
@@ -126,24 +132,25 @@ function draw() {
     chefs[1 - me] = { ...p, held: world.held[1 - me], name: names[1 - me], work: p.work, chopping: p.work && ow.ok && ow.label === '切る' };
   }
   const aim = scr === 'play' && world.phase === 'play' && ui.grab && ui.grab.f ? { ...ui.grab.f, ok: ui.grab.ok } : null;
-  R.draw(world, chefs, me, now, aim, scr === 'play' && guideOn ? ui.hintCells : null);
+  R.draw(world, chefs, me, now, aim, scr === 'play' && guideOnF() ? ui.hintCells : null);
   hud(now);
 }
 function layout() { if (!world) return; const st = $('#stage').getBoundingClientRect(); R.fit(world, st.width, st.height, innerHeight >= innerWidth); }
 addEventListener('resize', () => setTimeout(layout, 60));
 
 /* ---------- 上の表示：時間・提供数・注文・案内・ボタン ---------- */
-let hudKey = '', guideOn = ls.get('dtGuide') !== 'off';
+let hudKey = '';
+const guideOnF = () => SET.guide || (world && world.tut);
 const ui = { grab: null, work: null, hint: null, hintCells: [], at: 0 };
 $('#scoreIc').src = spriteURL('dish:burger');
 const STEP_ING = k => spriteURL(k);
 function hud(now) {
   const rm = remain(world), sec = Math.ceil(rm);
-  const tt = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  const tt = world.tut ? '練習' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   if ($('#time').textContent !== tt) $('#time').textContent = tt;
-  const tm = $('#timer'); tm.style.setProperty('--p', (rm / DUR).toFixed(3));
+  const tm = $('#timer'); tm.style.setProperty('--p', world.tut ? 1 : (rm / DUR).toFixed(3));
   tm.style.setProperty('--tc', rm <= 10 ? 'var(--bad)' : rm <= 30 ? 'var(--warn)' : 'var(--ok)');
-  tm.classList.toggle('low', world.phase === 'play' && rm <= 10);
+  tm.classList.toggle('low', !world.tut && world.phase === 'play' && rm <= 10);
   const sv = String(world.served); if ($('#served').textContent !== sv) $('#served').textContent = sv;
   // 注文カード（中身が変わったときだけ作り直す）
   const key = world.orders.map(o => o.id).join(',');
@@ -175,17 +182,17 @@ function hud(now) {
     if ($('#lbB').textContent !== lb) $('#lbB').textContent = lb;
     A.classList.toggle('off', !live || !ui.grab.ok); A.classList.toggle('warn', !!(ui.grab && ui.grab.warn));
     B.classList.toggle('off', !live || !ui.work.ok);
-    const gt = !live ? (world.phase === 'count' ? 'まもなくスタート！ 注文カードを見ておこう' : '') : ui.grab && ui.grab.warn ? `⚠ ${ui.grab.warn}` : ui.hint ? ui.hint.text : '注文カードを見て、材料を取りに行こう';
+    const gt = live && world.tut ? tutText() : !live ? (world.phase === 'count' ? 'まもなくスタート！ 注文カードを見ておこう' : '') : ui.grab && ui.grab.warn ? `⚠ ${ui.grab.warn}` : ui.hint ? ui.hint.text : '注文カードを見て、材料を取りに行こう';
     if ($('#guideTx').textContent !== gt) $('#guideTx').textContent = gt;
-    $('#guide').classList.toggle('off', !guideOn || !gt);
+    $('#guide').classList.toggle('off', !guideOnF() || !gt);
     // 注文の工程の進み
     const pg = orderProgress(world);
     world.orders.slice(0, 4).forEach((o, k) => { const el = box.querySelector(`[data-id="${o.id}"]`); if (!el) return; el.querySelectorAll('.st').forEach((c, j) => { const v = pg[k][j]; c.className = 'st s' + v; }); });
   }
   // カウントダウン
   const cd = $('#count');
-  if (world.phase === 'count' && scr === 'play') { const n = Math.ceil(-world.t); cd.hidden = false; cd.classList.remove('go'); if (cd.textContent !== String(n)) { cd.textContent = n; sound.count(false); } }
-  else if (!cd.hidden && world.phase === 'play' && world.t < 0.8) { if (cd.textContent !== 'スタート！') { cd.textContent = 'スタート！'; cd.classList.add('go'); sound.count(true); } }
+  if (world.phase === 'count' && scr === 'play') { const n = Math.ceil(-world.t); cd.hidden = false; cd.classList.remove('cgo'); if (cd.textContent !== String(n)) { cd.textContent = n; sound.count(false); } }
+  else if (!cd.hidden && world.phase === 'play' && world.t < 0.8) { if (cd.textContent !== 'スタート！') { cd.textContent = 'スタート！'; cd.classList.add('cgo'); sound.count(true); } }
   else cd.hidden = true;
 }
 /* 押しても何も起きなかったときの理由 */
@@ -227,23 +234,43 @@ function effects() {
   }
 }
 
-/* ---------- 画面：メニュー・結果 ---------- */
-const bestKey = id => 'dtBest:' + id;
-function showMenu() {
-  scr = 'menu'; $('#result').hidden = true; $('#menu').hidden = false;
-  $('#maps').innerHTML = MAPS.map(m => {
-    const b = +ls.get(bestKey(m.id)) || 0;
-    return `<button class="mp${isHost ? '' : ' wait'}" type="button" data-map="${m.id}"><span class="ic">${m.recipes.map(r => `<img src="${spriteURL('dish:' + r)}" alt="">`).join('')}</span><b>${esc(m.name)}</b><span>${esc(m.blurb)}</span><em>${b ? `ベスト<br>${b}品` : ''}</em></button>`;
-  }).join('');
-  $('#menuNote').textContent = session ? (isHost ? 'マップを選ぶと、2人とも始まります' : `マップを選ぶと${names[1 - me] || '相手'}に伝わって始まります`) : 'ひとりで練習（コックは1人）';
+/* ---------- 画面 ----------
+   タイトル（自分だけ）→ マップと難しさ（scr 'menu'）→ ゲーム（'play'）→ 結果（'result'）
+   2人のときは、ホストの scr に合わせて画面が切りかわる。ゲストのボタンはホストへの「お願い」になる */
+const bestKey = (id, d) => `dtBest:${id}:${d}`;
+const getBest = (id, d) => +ls.get(bestKey(id, d)) || (d === 'normal' ? +ls.get('dtBest:' + id) || 0 : 0);
+const STARS = { first: [3, 6, 9], split: [3, 5, 8], moving: [2, 5, 7] };
+const starsOf = (id, n) => (STARS[id] || [3, 6, 9]).filter(v => n >= v).length;
+let diffSel = DIFF[ls.get('dtDiff')] ? ls.get('dtDiff') : 'normal';
+const hideAll = () => ['#title', '#menu', '#result', '#howto', '#settings', '#bestSheet'].forEach(q => { $(q).hidden = true; });
+
+function showTitle() {
+  hideAll(); $('#title').hidden = false;
+  $('#tSub').textContent = session ? `${names[me]} と ${names[1 - me] || '相手'} で、90秒で何品出せるか！` : 'ひとりで練習（2人ならトップから）';
+  if (!$('#tDish').children.length) $('#tDish').innerHTML = [['burger', 5, 9, 0], ['soup', 72, 6, 0.4], ['salad', 6, 56, 0.8], ['burger', 74, 54, 1.2]].map(([d, x, y, dl]) => `<img src="${spriteURL('dish:' + d)}" alt="" style="left:${x}%;top:${y}%;animation-delay:${dl}s">`).join('');
 }
+function showMenu() {
+  scr = 'menu'; hideAll(); $('#menu').hidden = false;
+  $('#diffSeg').innerHTML = Object.entries(DIFF).map(([k, d]) => `<button type="button" role="radio" data-d="${k}" aria-checked="${k === diffSel}">${d.name}<small>${{ easy: '期限ながめ・焦げにくい', normal: 'いつもの', hard: '注文が早い・焦げやすい' }[k]}</small></button>`).join('');
+  $('#tutCard').classList.toggle('done', !!ls.get('dtTutDone'));
+  $('#maps').innerHTML = MAPS.map(m => {
+    const b = getBest(m.id, diffSel), st = starsOf(m.id, b);
+    return `<button class="mp${isHost ? '' : ' wait'}" type="button" data-map="${m.id}"><span class="ic">${m.recipes.map(r => `<img src="${spriteURL('dish:' + r)}" alt="">`).join('')}</span><b>${esc(m.name)}</b><span>${esc(m.blurb)}</span><span class="mb">${b ? `<em>ベスト ${b}品</em><span class="stars-s">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>` : ''}</span></button>`;
+  }).join('');
+  $('#menuNote').textContent = session ? (isHost ? 'マップを選ぶと、2人とも始まります' : `選ぶと${names[1 - me] || '相手'}に伝わって始まります`) : '';
+}
+$('#diffSeg').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; diffSel = b.dataset.d; ls.set('dtDiff', diffSel); sound.unlock(); sound.take(); showMenu(); };
 $('#maps').onclick = e => {
   const b = e.target.closest('[data-map]'); if (!b) return; sound.unlock();
-  if (isHost) startMap(b.dataset.map); else session.sendSure({ k: 'req', a: 'map', map: b.dataset.map });
+  if (isHost) startMap(b.dataset.map, diffSel); else { session.sendSure({ k: 'req', a: 'map', map: b.dataset.map, diff: diffSel }); $('#menuNote').textContent = '伝えました…'; }
 };
-function startMap(id) {
-  world = createWorld(id, (Date.now() & 0x7fffffff) || 1);
-  scr = 'play'; $('#menu').hidden = true; $('#result').hidden = true;
+$('#tutCard').onclick = () => { sound.unlock(); if (isHost) startMap('first', 'normal', true); else { session.sendSure({ k: 'req', a: 'tut' }); $('#menuNote').textContent = '伝えました…'; } };
+$('#mBack').onclick = () => showTitle();
+$('#tStart').onclick = () => { sound.unlock(); showMenu(); };
+$('#tQuit').onclick = () => quit();
+function startMap(id, diff = 'normal', tut = false) {
+  world = createWorld(id, (Date.now() & 0x7fffffff) || 1, diff, tut);
+  scr = 'play'; hideAll(); tutDoneAt = 0;
   newGameLocal(); sendWorld(true);
 }
 let resultShown = -1;
@@ -255,28 +282,102 @@ function toResult() {
 function showResult() {
   if (!world || resultShown === world.gid) return; resultShown = world.gid;
   sound.over();
-  const m = mapById(world.map), prev = +ls.get(bestKey(m.id)) || 0, nb = world.served > prev;
-  if (nb) ls.set(bestKey(m.id), world.served);
-  $('#rMap').textContent = `${m.name}・90秒`;
-  $('#rServed').textContent = world.served;
-  $('#rBest').textContent = nb ? (prev ? `ベスト更新！（前は${prev}品）` : 'はじめての記録！') : `ベスト ${prev}品`;
-  $('#rStats').innerHTML = `<div><b>${world.served}</b>提供</div><div><b>${world.failed}</b>時間切れ</div><div><b>${world.wrong}</b>ちがう料理</div>`;
-  $('#rBtns').innerHTML = `<button class="go" data-a="again" type="button">同じマップでもう一度</button><button class="ghost" data-a="menu" type="button">マップを選ぶ</button><button class="ghost" data-a="quit" type="button">やめて、ゲーム一覧へ</button>`
+  const m = mapById(world.map), d = world.diff || 'normal', prev = getBest(m.id, d), nb = world.served > prev;
+  if (nb) ls.set(bestKey(m.id, d), world.served);
+  const st = starsOf(m.id, world.served);
+  hideAll(); $('#result').hidden = false;
+  $('#rMap').textContent = `${m.name}・${DIFF[d].name}`;
+  $('#rStars').querySelectorAll('i').forEach((el, k) => { el.className = ''; if (k < st) setTimeout(() => el.className = 'on', 300 + k * 260); });
+  // 数字のカウントアップ
+  const el = $('#rServed'), n = world.served, t0 = performance.now();
+  (function up(t) { const a = Math.min(1, (t - t0) / 900); el.textContent = Math.round(n * (1 - Math.pow(1 - a, 3))); if (a < 1) requestAnimationFrame(up); })(t0);
+  const rb = $('#rBest'); rb.className = 'best' + (nb ? ' new' : '');
+  rb.textContent = nb ? (prev ? `ハイスコア更新！（前は${prev}品）` : 'はじめての記録！') : `ベスト ${prev}品`;
+  const next = (STARS[m.id] || [3, 6, 9]).find(v => v > world.served);
+  $('#rStats').innerHTML = `<div><b>${world.served}</b>提供</div><div><b>${world.failed}</b>時間切れ</div><div><b>${world.wrong}</b>ちがう料理</div>`
+    + (next ? `<p class="note" style="grid-column:1/4">あと${next - world.served}品で ★${(STARS[m.id] || []).indexOf(next) + 1}</p>` : '');
+  $('#rBtns').innerHTML = `<button class="go" data-a="again" type="button">もう一度</button><div class="two"><button class="ghost" data-a="menu" type="button">マップを選ぶ</button><button class="ghost" data-a="quit" type="button">やめる</button></div>`
     + (session && !isHost ? `<p class="note">ボタンを押すと${esc(names[1 - me] || '相手')}に伝わります</p>` : '');
-  $('#result').hidden = false;
 }
 $('#rBtns').onclick = e => {
   const b = e.target.closest('[data-a]'); if (!b) return; sound.unlock();
   const a = b.dataset.a;
   if (a === 'quit') return quit();
   if (!isHost) { session.sendSure({ k: 'req', a }); b.textContent = '伝えました…'; return; }
-  if (a === 'again') startMap(world.map); else { idle(); showMenu(); sendWorld(true); }
+  if (a === 'again') startMap(world.map, world.diff); else { idle(); showMenu(); sendWorld(true); }
 };
-$('#menuQuit').onclick = () => quit();
 function quit() {
   if (session) { lobby && lobby.leave(); return; }
-  location.href = SOLO ? '/' : '/';
+  location.href = '/';
 }
+
+/* ---------- チュートリアル（2人でもひとりでも。時間制限なし・サラダ1品） ---------- */
+let tutDoneAt = 0;
+const TUT = [
+  ['スティックで動いて、レタスの箱の前で「取る」', w => has(w, it => it.k === 'lettuce') || onPlate(w, 'lettuce')],
+  ['まな板に置いて、「切る」を長押し', w => has(w, it => it.k === 'lettuce' && it.st === 'cut') || onPlate(w, 'lettuce')],
+  ['トマトも同じように、取って切ろう', w => has(w, it => it.k === 'tomato' && it.st === 'cut') || onPlate(w, 'tomato')],
+  ['お皿を取って、切った野菜を2つのせよう', w => has(w, it => it.k === 'plate' && it.c.length >= 2)],
+  ['提供口（緑の台）で「出す」！', w => w.served >= 1],
+];
+function allItems(w) { const r = []; w.cells.forEach(c => c && c.item && r.push(c.item)); w.held.forEach(h => h && r.push(h)); return r; }
+const has = (w, f) => allItems(w).some(f);
+const onPlate = (w, k) => allItems(w).some(it => it.k === 'plate' && it.c.some(x => x.k === k));
+let tutMax = 0, tutGid = null;
+function tutText() {
+  if (tutGid !== world.gid) { tutGid = world.gid; tutMax = 0; }
+  let i = 0; while (i < TUT.length && TUT[i][1](world)) i++;
+  i = tutMax = Math.max(tutMax, i);   // 一度進んだステップには戻らない
+  return i >= TUT.length ? 'できた！ チュートリアル完了' : `ステップ ${i + 1}/${TUT.length}：${TUT[i][0]}`;
+}
+function tutCheck() {
+  if (!world || !world.tut || scr !== 'play' || world.served < 1 || tutDoneAt) return;
+  tutDoneAt = performance.now(); ls.set('dtTutDone', '1');
+  banner('チュートリアル完了！', 'green', 'これで遊べる。マップを選ぼう');
+  if (isHost) setTimeout(() => { if (world && world.tut) { idle(); showMenu(); sendWorld(true); } }, 2600);
+}
+
+/* ---------- あそびかた ---------- */
+const HOW = [
+  ['注文どおりに作って出す', '上の注文カードを見て、材料を用意。皿にのせて、緑の提供口で「出す」。90秒で何品出せるか！', `<img src="${spriteURL('dish:salad')}"><span class="ar">＝</span><img src="${spriteURL('lettuce:cut')}"><img src="${spriteURL('tomato:cut')}"><span class="ar">＋</span><img src="${spriteURL('plate')}">`],
+  ['動かし方', '左のスティックで歩く。右の大きいボタンで、取る・置く・のせる・出す。青いボタンを押しっぱなしで切る。', `<span class="bt b">切る</span><span class="bt">取る</span>`],
+  ['切る・焼く・煮る', '箱から取った食材は、まな板で切る。肉はフライパンで焼く。トマトは3つなべに入れて煮る。', `<img src="${spriteURL('meat:raw')}"><span class="ar">→</span><img src="${spriteURL('meat:cut')}"><span class="ar">→</span><img src="${spriteURL('meat:cooked')}">`],
+  ['焦げると火事！', '焼けたら早めに皿へ。放っておくと焦げて火が出て、燃え広がる。消火器を持って「消火」を長押し。', `<img src="${spriteURL('burnt')}"><span class="ar">→</span><img src="${spriteURL('ext')}">`],
+];
+let howI = 0;
+function showHow(i = 0) {
+  howI = i; $('#howto').hidden = false;
+  $('#howPages').innerHTML = HOW.map(([h, p, art], k) => `<div class="pg" ${k === i ? '' : 'hidden'}><div class="art">${art}</div><h3>${h}</h3><p>${p}</p></div>`).join('');
+  $('#howDots').innerHTML = HOW.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+  $('#howPrev').textContent = i ? 'もどる' : 'とじる';
+  $('#howNext').textContent = i < HOW.length - 1 ? '次へ' : 'チュートリアルへ';
+}
+$('#tHow').onclick = () => showHow(0);
+$('#howPrev').onclick = () => howI ? showHow(howI - 1) : ($('#howto').hidden = true);
+$('#howNext').onclick = () => { if (howI < HOW.length - 1) showHow(howI + 1); else { $('#howto').hidden = true; showMenu(); } };
+
+/* ---------- 設定 ---------- */
+function showSettings() {
+  $('#settings').hidden = false;
+  const rng = (id, o, v) => { $(id).value = v; $(id).style.setProperty('--v', v + '%'); $(o).textContent = v; };
+  rng('#sBgm', '#oBgm', SET.bgm); rng('#sSe', '#oSe', SET.se);
+  $('#sMute').checked = SET.mute; $('#sGuide').checked = SET.guide; $('#sVib').checked = SET.vib;
+}
+$('#tSet').onclick = showSettings;
+$('#sBgm').oninput = e => { SET.bgm = +e.target.value; e.target.style.setProperty('--v', SET.bgm + '%'); $('#oBgm').textContent = SET.bgm; saveSet(); };
+$('#sSe').oninput = e => { SET.se = +e.target.value; e.target.style.setProperty('--v', SET.se + '%'); $('#oSe').textContent = SET.se; saveSet(); };
+$('#sSe').onchange = () => { sound.unlock(); sound.take(); };
+$('#sMute').onchange = e => { SET.mute = e.target.checked; saveSet(); };
+$('#sGuide').onchange = e => { SET.guide = e.target.checked; saveSet(); };
+$('#sVib').onchange = e => { SET.vib = e.target.checked; saveSet(); if (SET.vib) buzz(30); };
+$('#sClose').onclick = () => { $('#settings').hidden = true; };
+
+/* ---------- ベスト記録 ---------- */
+$('#tBest').onclick = () => {
+  $('#bestTable').innerHTML = `<table class="bt3"><tr><th></th>${Object.values(DIFF).map(d => `<th>${d.name}</th>`).join('')}</tr>${MAPS.map(m => `<tr><td>${esc(m.name)}</td>${Object.keys(DIFF).map(d => { const b = getBest(m.id, d); return `<td>${b ? `${b}品<br><span style="color:#e0a400">${'★'.repeat(starsOf(m.id, b))}</span>` : '—'}</td>`; }).join('')}</tr>`).join('')}</table>`;
+  $('#bestSheet').hidden = false;
+};
+$('#bClose').onclick = () => { $('#bestSheet').hidden = true; };
 
 /* ---------- 通信 ---------- */
 let lastSentSeq = -1, lastSureAt = 0;
@@ -296,8 +397,8 @@ function applyWorld(m) {
     world = nw;
     if (fresh) newGameLocal();
   } else idle();
-  if (m.scr === 'menu' && scr !== 'menu') showMenu();
-  if (m.scr === 'play' && scr !== 'play') { scr = 'play'; $('#menu').hidden = true; $('#result').hidden = true; layout(); }
+  if (m.scr === 'menu' && scr !== 'menu') { if (scr === 'play' || scr === 'result') showMenu(); else scr = 'menu'; }
+  if (m.scr === 'play' && scr !== 'play') { scr = 'play'; hideAll(); layout(); }
   if (m.scr === 'result' && scr !== 'result') { scr = 'result'; showResult(); }
 }
 function onMsg(m) {
@@ -308,13 +409,14 @@ function onMsg(m) {
     case 'g': if (isHost && world && scr === 'play' && !paused) grab(world, 1 - me, m.x, m.y, m.dx, m.dy); break;
     case 'req':
       if (!isHost) break;
-      if (m.a === 'map' && scr === 'menu') startMap(m.map);
-      else if (m.a === 'again' && scr === 'result') startMap(world.map);
+      if (m.a === 'map' && scr === 'menu') startMap(m.map, DIFF[m.diff] ? m.diff : 'normal');
+      else if (m.a === 'tut' && scr === 'menu') startMap('first', 'normal', true);
+      else if (m.a === 'again' && scr === 'result') startMap(world.map, world.diff);
       else if (m.a === 'menu' && scr === 'result') { idle(); showMenu(); sendWorld(true); }
       break;
     case 'hello':
       // 再読み込み・アプリが落ちた：ホストが世界をなくしていたら、相手の分を引き継ぐ
-      if (isHost && !hasGame() && m.w && m.scr !== 'menu') { world = unpack(m.w); scr = m.scr; if (scr === 'play') { $('#menu').hidden = true; newGameLocal(); } else if (scr === 'result') showResult(); }
+      if (isHost && !hasGame() && m.w && m.scr !== 'menu') { world = unpack(m.w); scr = m.scr; if (scr === 'play') { hideAll(); newGameLocal(); } else if (scr === 'result') showResult(); }
       if (isHost) sendWorld(true);
       break;
     case 'bye': partnerLeft(); break;
@@ -366,8 +468,8 @@ if (/^[A-HJ-NP-Z]{4}$/.test(HUB)) {
       });
       // 落ちる前の続きがあれば
       const sv = loadSaved();
-      if (sv && sv.w && isHost) { world = unpack(sv.w); scr = sv.scr; newGameLocal(); if (sv.pos) { mine.x = sv.pos.x; mine.y = sv.pos.y; } if (scr === 'result') showResult(); else $('#menu').hidden = true; }
-      else showMenu();
+      if (sv && sv.w && isHost) { world = unpack(sv.w); scr = sv.scr; newGameLocal(); if (sv.pos) { mine.x = sv.pos.x; mine.y = sv.pos.y; } if (scr === 'result') showResult(); else hideAll(); }
+      else { scr = 'menu'; showTitle(); }
       if (isHost) session.sendSure({ k: 'start' });
       session.sendSure({ k: 'hello', scr, w: world ? pack(world) : null });
       if (isHost) sendWorld(true);
@@ -385,7 +487,7 @@ if (/^[A-HJ-NP-Z]{4}$/.test(HUB)) {
   lobby.joinHub(HUB);
   window.__lobby = lobby;
 } else if (SOLO) {
-  isHost = true; showMenu();
+  isHost = true; scr = 'menu'; showTitle();
 } else {
   import('../shared/ui/room-only.js').then(m => {
     m.showRoomOnly('ドタバタ料理店');

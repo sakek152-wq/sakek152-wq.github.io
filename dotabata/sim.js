@@ -20,6 +20,15 @@ const PUT_OUT = 1.1;              // 消火にかかる時間
 const MAX_ORDERS = 5;
 const RUSH = [38, 68];            // ラッシュの時刻（秒）
 
+/* 難しさ：「ふつう」は元のルールのまま（すべて 1 倍）。ほかは時間の長さだけを変える
+   life 注文の期限 ／ every 注文の間隔 ／ burn 焦げるまで ／ ignite 火が出るまで ／ rush ラッシュで来る数 */
+export const DIFF = {
+  easy:   { name: 'やさしい',   life: 1.5, every: 1.35, burn: 1.8, ignite: 1.6, rush: 2 },
+  normal: { name: 'ふつう',     life: 1,   every: 1,    burn: 1,   ignite: 1,   rush: 3 },
+  hard:   { name: 'むずかしい', life: 0.8, every: 0.8,  burn: 0.7, ignite: 0.8, rush: 4 },
+};
+const D = w => DIFF[w.diff] || DIFF.normal;
+
 export const CHOPPABLE = ['lettuce', 'tomato', 'meat'];
 const CRATE = { L: 'lettuce', T: 'tomato', M: 'meat', B: 'bun' };
 const SOLID = new Set(['#', 'x', 'L', 'T', 'M', 'B', 'C', 'S', 'P', 'D', 'W', 'X', 'E', 'm']);
@@ -51,7 +60,7 @@ export const isSolid = t => SOLID.has(t);
 export const isIce = t => t === '~';
 
 /* ---------- 世界をつくる ---------- */
-export function createWorld(mapId, seed = 1) {
+export function createWorld(mapId, seed = 1, diff = 'normal', tut = false) {
   const L = parseMap(mapId);
   const cells = Array.from({ length: L.w * L.h }, () => null);
   const world = {
@@ -60,7 +69,7 @@ export function createWorld(mapId, seed = 1) {
     orders: [], oid: 0, nextOrder: 0, rushDone: 0,
     held: [null, null],
     moveSide: 0, moveAt: L.m.moves ? L.m.moves.every : 0,
-    seq: 0, rnd: seed >>> 0 || 1, ev: [], evn: 0, gid: seed,
+    seq: 0, rnd: seed >>> 0 || 1, ev: [], evn: 0, gid: seed, diff: DIFF[diff] ? diff : 'normal', tut: !!tut,
   };
   for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
     const i = y * L.w + x, b = L.base[i];
@@ -82,9 +91,9 @@ function emit(w, e) { e.id = w.evn = (w.evn || 0) + 1; w.ev.push(e); if (w.ev.le
 /* ---------- 注文 ---------- */
 function addOrder(w) {
   if (w.orders.length >= MAX_ORDERS + (w.rushDone ? 1 : 0)) return;
-  const list = w.L.m.recipes;
+  const list = w.tut ? ['salad'] : w.L.m.recipes;
   const r = list[Math.floor(rand(w) * list.length)];
-  w.orders.push({ id: ++w.oid, r, t0: w.t, life: RECIPES[r].life });
+  w.orders.push({ id: ++w.oid, r, t0: w.t, life: RECIPES[r].life * D(w).life });
 }
 
 /* ---------- 物の判定 ---------- */
@@ -187,7 +196,7 @@ export function step(world, dt, chefs) {
   const w = world;
   if (w.phase === 'count') {
     w.t += dt;
-    if (w.t >= 0) { w.t = 0; w.phase = 'play'; addOrder(w); addOrder(w); w.nextOrder = w.L.m.every * 0.6; w.seq++; emit(w, { k: 'go' }); }
+    if (w.t >= 0) { w.t = 0; w.phase = 'play'; addOrder(w); if (!w.tut) addOrder(w); w.nextOrder = w.L.m.every * D(w).every * 0.6; w.seq++; emit(w, { k: 'go' }); }
     return;
   }
   if (w.phase !== 'play') return;
@@ -224,14 +233,14 @@ export function step(world, dt, chefs) {
     if (it.k === 'pan') {
       const m = it.c[0];
       if (m.st === 'cut') { it.p += dt / COOK; if (it.p >= 1) { m.st = 'cooked'; it.p = 1; it.b = 0; w.seq++; emit(w, { k: 'done', i }); } }
-      else if (m.st === 'cooked') { it.b += dt / BURN; if (it.b >= 1) { m.st = 'burnt'; it.f = 0; w.seq++; emit(w, { k: 'burnt', i }); } }
-      else if (m.st === 'burnt') { it.f += dt / IGNITE; if (it.f >= 1 && !c.fire) ignite(w, i); }
+      else if (m.st === 'cooked') { it.b += dt / (BURN * D(w).burn); if (it.b >= 1) { m.st = 'burnt'; it.f = 0; w.seq++; emit(w, { k: 'burnt', i }); } }
+      else if (m.st === 'burnt') { it.f += dt / (IGNITE * D(w).ignite); if (it.f >= 1 && !c.fire) ignite(w, i); }
     } else {
       const full = it.c.length >= 3;
       if (!potReady(it) && !it.c.some(x => x.st === 'burnt')) {
         if (full) { it.p += dt / BOIL; if (it.p >= 1) { it.c = [{ k: 'soup' }]; it.p = 1; it.b = 0; w.seq++; emit(w, { k: 'done', i }); } }
-      } else if (potReady(it)) { it.b += dt / BURN; if (it.b >= 1) { it.c = [{ k: 'tomato', st: 'burnt' }]; it.f = 0; w.seq++; emit(w, { k: 'burnt', i }); } }
-      else { it.f += dt / IGNITE; if (it.f >= 1 && !c.fire) ignite(w, i); }
+      } else if (potReady(it)) { it.b += dt / (BURN * D(w).burn); if (it.b >= 1) { it.c = [{ k: 'tomato', st: 'burnt' }]; it.f = 0; w.seq++; emit(w, { k: 'burnt', i }); } }
+      else { it.f += dt / (IGNITE * D(w).ignite); if (it.f >= 1 && !c.fire) ignite(w, i); }
     }
   }
   // 火が燃え広がる
@@ -248,11 +257,13 @@ export function step(world, dt, chefs) {
   }
 
   // 注文：時間切れ・追加・ラッシュ
+  // チュートリアル：時間切れ・追加の注文・ラッシュ・終わりはない（1品ずつ）
+  if (w.tut) { if (!w.orders.length) { addOrder(w); w.seq++; } return; }
   for (const o of w.orders.slice()) if (w.t - o.t0 > o.life) { w.orders = w.orders.filter(x => x !== o); w.failed++; w.seq++; emit(w, { k: 'expire', r: o.r }); }
-  if (w.t >= w.nextOrder) { addOrder(w); w.nextOrder = w.t + w.L.m.every; w.seq++; }
+  if (w.t >= w.nextOrder) { addOrder(w); w.nextOrder = w.t + w.L.m.every * D(w).every; w.seq++; }
   if (w.rushDone < RUSH.length && w.t >= RUSH[w.rushDone]) {
-    w.rushDone++; for (let k = 0; k < 3; k++) addOrder(w);
-    w.nextOrder = w.t + w.L.m.every; w.seq++; emit(w, { k: 'rush' });
+    w.rushDone++; for (let k = 0; k < D(w).rush; k++) addOrder(w);
+    w.nextOrder = w.t + w.L.m.every * D(w).every; w.seq++; emit(w, { k: 'rush' });
   }
   if (!w.orders.length && w.t < DUR - 3) { addOrder(w); w.seq++; }
 
