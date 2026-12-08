@@ -13,6 +13,7 @@ import { createRenderer } from './render.js';
 import { createControls } from './input.js';
 import { tryGrab, workInfo, nextHint, orderProgress, STEPS } from './guide.js';
 import { spriteURL } from './sprites.js';
+import { audio } from './audio.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,34 +26,11 @@ const SOLO = Q.has('solo');
 const SET = Object.assign({ bgm: 60, se: 80, mute: false, guide: true, vib: true }, (() => { try { return JSON.parse(ls.get('dtSet') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => ls.set('dtSet', JSON.stringify(SET));
 
-/* ---------- 音 ---------- */
-const sound = (() => {
-  let ac = null;
-  const unlock = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } } if (ac.state === 'suspended') ac.resume(); };
-  const tone = (f, d, type = 'square', v = 0.06, w = 0, slide = 0) => {
-    if (!ac) return; const t = ac.currentTime + w, o = ac.createOscillator(), g = ac.createGain();
-    o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d);
-    v = v * (SET.mute ? 0 : SET.se / 80); if (v <= 0) return;
-    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.02);
-  };
-  return {
-    unlock,
-    take() { tone(520, 0.05, 'triangle', 0.05); }, put() { tone(360, 0.05, 'triangle', 0.05); },
-    chop() { tone(900 + Math.random() * 200, 0.03, 'square', 0.03); },
-    cut() { tone(1200, 0.06, 'triangle', 0.06); },
-    serve() { [784, 988, 1319].forEach((f, i) => tone(f, 0.14, 'triangle', 0.09, i * 0.07)); },
-    wrong() { tone(200, 0.25, 'sawtooth', 0.08, 0, 0.6); },
-    done() { tone(1046, 0.12, 'sine', 0.07); },
-    burnt() { tone(300, 0.2, 'square', 0.06); tone(300, 0.2, 'square', 0.06, 0.25); },
-    fire() { for (let i = 0; i < 4; i++) tone(i % 2 ? 700 : 950, 0.18, 'square', 0.06, i * 0.2); },
-    out() { tone(400, 0.25, 'sine', 0.05, 0, 0.4); },
-    rush() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.12, 'square', 0.06, i * 0.06)); },
-    move() { tone(160, 0.5, 'sawtooth', 0.06, 0, 1.6); },
-    expire() { tone(330, 0.3, 'triangle', 0.07, 0, 0.5); },
-    count(go) { tone(go ? 1046 : 660, go ? 0.4 : 0.12, 'square', 0.06); },
-    over() { [784, 659, 523].forEach((f, i) => tone(f, 0.25, 'triangle', 0.08, i * 0.18)); },
-  };
-})();
+/* ---------- 音（audio.js：オリジナルの BGM と効果音） ---------- */
+const sound = audio;
+sound.setVolume(SET);
+// スマホは「最初のタップ」まで音を出せない：どこかに触れたら有効にする
+['pointerdown', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, () => sound.unlock(), { capture: true, passive: true }));
 const buzz = p => { if (!SET.vib) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 
 /* ---------- 状態 ---------- */
@@ -106,11 +84,26 @@ const loop = createLoop({
     }
     if ((saveT += dt) > 1) { saveT = 0; save(); }
     tutCheck();
+    music(dt);
     effects();
   },
   render(alpha, el) { draw(); },
 });
 const r2 = v => Math.round(v * 100) / 100;
+
+/* ---------- BGM・焼く音 ---------- */
+let musT = 0;
+function music(dt) {
+  if ((musT += dt) < 0.2) return; musT = 0;
+  const pl = scr === 'play' && world && world.phase !== 'menu';
+  const name = !pl ? (scr === 'result' ? 'result' : 'title') : world.tut ? 'title' : world.phase === 'over' ? 'result' : remain(world) <= 30 && world.phase === 'play' ? 'hurry' : 'game';
+  if (sound.bgmName !== name) sound.bgm(name);
+  sound.duck(paused || netDown);
+  // コンロで焼いている・煮ているものの数で「ジュー」の大きさを変える
+  let n = 0;
+  if (pl && !paused && !netDown && world.phase === 'play') world.cells.forEach(c => { if (!c || !c.item || (c.t !== 'S' && c.t !== 'P')) return; const it = c.item; if (it.c && it.c.length && (it.k === 'pan' || it.c.length >= 3)) n++; });
+  sound.sizzle(n ? 0.5 + n * 0.25 : 0);
+}
 
 /* ---------- 描画 ---------- */
 function remotePos() {
@@ -266,7 +259,7 @@ $('#maps').onclick = e => {
 };
 $('#tutCard').onclick = () => { sound.unlock(); if (isHost) startMap('first', 'normal', true); else { session.sendSure({ k: 'req', a: 'tut' }); $('#menuNote').textContent = '伝えました…'; } };
 $('#mBack').onclick = () => showTitle();
-$('#tStart').onclick = () => { sound.unlock(); showMenu(); };
+$('#tStart').onclick = () => { sound.unlock(); sound.ui(); showMenu(); };
 $('#tQuit').onclick = () => quit();
 function startMap(id, diff = 'normal', tut = false) {
   world = createWorld(id, (Date.now() & 0x7fffffff) || 1, diff, tut);
@@ -364,10 +357,10 @@ function showSettings() {
   $('#sMute').checked = SET.mute; $('#sGuide').checked = SET.guide; $('#sVib').checked = SET.vib;
 }
 $('#tSet').onclick = showSettings;
-$('#sBgm').oninput = e => { SET.bgm = +e.target.value; e.target.style.setProperty('--v', SET.bgm + '%'); $('#oBgm').textContent = SET.bgm; saveSet(); };
-$('#sSe').oninput = e => { SET.se = +e.target.value; e.target.style.setProperty('--v', SET.se + '%'); $('#oSe').textContent = SET.se; saveSet(); };
+$('#sBgm').oninput = e => { SET.bgm = +e.target.value; e.target.style.setProperty('--v', SET.bgm + '%'); $('#oBgm').textContent = SET.bgm; saveSet(); sound.setVolume(SET); };
+$('#sSe').oninput = e => { SET.se = +e.target.value; e.target.style.setProperty('--v', SET.se + '%'); $('#oSe').textContent = SET.se; saveSet(); sound.setVolume(SET); };
 $('#sSe').onchange = () => { sound.unlock(); sound.take(); };
-$('#sMute').onchange = e => { SET.mute = e.target.checked; saveSet(); };
+$('#sMute').onchange = e => { SET.mute = e.target.checked; saveSet(); sound.setVolume(SET); };
 $('#sGuide').onchange = e => { SET.guide = e.target.checked; saveSet(); };
 $('#sVib').onchange = e => { SET.vib = e.target.checked; saveSet(); if (SET.vib) buzz(30); };
 $('#sClose').onclick = () => { $('#settings').hidden = true; };
