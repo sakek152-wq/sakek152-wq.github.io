@@ -18,6 +18,8 @@ import { audio } from './audio.js';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+// このゲームのバージョン（更新のたびに上げる。version.json と同じにする）
+const BUILD = '20261209-3';
 const Q = new URLSearchParams(location.search);
 const HUB = (Q.get('hub') || '').toUpperCase();
 const SOLO = Q.has('solo');
@@ -425,7 +427,7 @@ function tutCheck() {
 
 /* ---------- あそびかた ---------- */
 const HOW = [
-  ['注文どおりに作って出す', '上の注文カードを見て、材料を用意。皿にのせて、緑の提供口で「出す」。料理ごとに値段がある（サラダ¥400・スープ¥600・バーガー¥800）。時間内の売上を競おう！', `<img src="${spriteURL('dish:salad')}"><span class="ar">＝</span><img src="${spriteURL('lettuce:cut')}"><img src="${spriteURL('tomato:cut')}"><span class="ar">＋</span><img src="${spriteURL('plate')}">`],
+  ['注文どおりに作って出す', '上の注文カードを見て、材料を用意。皿にのせて、緑の提供口で「出す」。料理ごとに値段がある（サラダ¥400〜チーズバーガー¥1000）。時間内の売上を競おう！', `<img src="${spriteURL('dish:salad')}"><span class="ar">＝</span><img src="${spriteURL('lettuce:cut')}"><img src="${spriteURL('tomato:cut')}"><span class="ar">＋</span><img src="${spriteURL('plate')}">`],
   ['動かし方', '左のスティックで歩く。右の大きいボタンで、取る・置く・のせる・出す。青いボタンを押しっぱなしで切る。食材を持っているときの青いボタンは「投げる」。', `<span class="bt b">切る</span><span class="bt">取る</span>`],
   ['切る・焼く・煮る', '箱から取った食材は、まな板で切る。肉はフライパンで焼く。トマトは3つなべに入れて煮る。', `<img src="${spriteURL('meat:raw')}"><span class="ar">→</span><img src="${spriteURL('meat:cut')}"><span class="ar">→</span><img src="${spriteURL('meat:cooked')}">`],
   ['焦げると火事！', '焼けたら早めに皿へ。放っておくと焦げて火が出て、燃え広がる。消火器を持って「消火」を長押し。', `<img src="${spriteURL('burnt')}"><span class="ar">→</span><img src="${spriteURL('ext')}">`],
@@ -502,6 +504,7 @@ function onMsg(m) {
       else if (m.a === 'menu' && (scr === 'result' || scr === 'play')) { idle(); showMenu(); sendWorld(true); ctl && ctl.sendCtl('play', 'dotabata').catch(() => {}); setPaused(false); }
       break;
     case 'hello':
+      checkVersion(m.v);
       // 再読み込み・アプリが落ちた：ホストが世界をなくしていたら、相手の分を引き継ぐ
       if (isHost && !hasGame() && m.w && m.scr !== 'menu') { world = unpack(m.w); scr = m.scr; if (scr === 'play') { hideAll(); newGameLocal(); } else if (scr === 'result') showResult(true); }
       if (isHost) sendWorld(true);
@@ -509,6 +512,28 @@ function onMsg(m) {
     case 'bye': partnerLeft(); break;
   }
 }
+/* ---------- 2台のバージョン合わせ ----------
+   片方が古いまま（前に開いたページを使い続けている等）だと、ホストの古いルールで動いてしまう。
+   自分のほうが古ければ自動で開き直す。相手が古ければ、相手に開き直してもらうよう知らせる */
+let verWarned = false;
+function checkVersion(v) {
+  if (v === BUILD) return;
+  if (v && v > BUILD) {
+    $('#netTitle').textContent = '新しいバージョンがあります'; $('#netText').textContent = '最新にして開き直します…'; $('#netOv').hidden = false;
+    save(); setTimeout(() => location.reload(), 1500); return;
+  }
+  if (verWarned) return; verWarned = true;
+  const nm = names[1 - me] || '相手';
+  $('#netTitle').textContent = `${nm}のアプリが古いままです`;
+  $('#netText').innerHTML = `${esc(nm)}の画面で、このページを一度閉じて開き直してもらってください。<br>（古いままだと、新しいマップや売上が正しく動きません）<br><button class="ghost" id="verOk" type="button" style="margin-top:10px;width:100%">わかった</button>`;
+  $('#netOv').hidden = false; $('#verOk').onclick = () => { $('#netOv').hidden = true; };
+}
+// メニューにいる間は、ときどき新しいバージョンが出ていないか確かめる（ゲーム中は確かめない）
+setInterval(async () => {
+  if (scr === 'play' || document.hidden) return;
+  try { const r = await fetch('version.json?' + Date.now(), { cache: 'no-store' }); const j = await r.json(); if (j.v && j.v > BUILD) { save(); location.reload(); } } catch (e) {}
+}, 45000);
+
 function partnerLeft() {
   if (partnerGone) return; partnerGone = true;
   $('#netTitle').textContent = `${names[1 - me] || '相手'}がやめました`; $('#netText').textContent = 'ゲーム一覧へ戻ります…'; $('#netOv').hidden = false;
@@ -566,14 +591,14 @@ if (/^[A-HJ-NP-Z]{4}$/.test(HUB)) {
       s.onState(st => {
         if (partnerGone) return;
         if (st === 'stalled' || st === 'connecting') { netDown = true; $('#netTitle').textContent = '通信が途切れています'; $('#netText').textContent = '時間を止めて、つなぎ直しています…'; $('#netOv').hidden = false; }
-        else if (st === 'open') { netDown = false; $('#netOv').hidden = true; if (isHost) session.sendSure({ k: 'start' }); session.sendSure({ k: 'hello', scr, w: world ? pack(world) : null }); }
+        else if (st === 'open') { netDown = false; $('#netOv').hidden = true; if (isHost) session.sendSure({ k: 'start' }); session.sendSure({ k: 'hello', v: BUILD, scr, w: world ? pack(world) : null }); }
       });
       // 落ちる前の続きがあれば
       const sv = loadSaved();
       if (sv && sv.w && isHost) { world = unpack(sv.w); scr = sv.scr; newGameLocal(); if (sv.pos) { mine.x = sv.pos.x; mine.y = sv.pos.y; } if (scr === 'result') showResult(true); else hideAll(); }
       else { scr = 'menu'; showTitle(); }
       if (isHost) session.sendSure({ k: 'start' });
-      session.sendSure({ k: 'hello', scr, w: world ? pack(world) : null });
+      session.sendSure({ k: 'hello', v: BUILD, scr, w: world ? pack(world) : null });
       if (isHost) sendWorld(true);
       import('../shared/hub-ctl.js').then(m => {
         ctl = m; const t0 = Date.now();

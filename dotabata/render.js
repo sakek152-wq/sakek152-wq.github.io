@@ -8,7 +8,12 @@ import { sprite, itemKey } from './sprites.js';
 
 export const COLORS = ['#ff6b3d', '#2f9bff'];
 const DARK = ['#c8461f', '#1b6fc0'];
-const CRATE = { L: 'lettuce:raw', T: 'tomato:raw', M: 'meat:raw', B: 'bun:raw' };
+const CRATE = { L: 'lettuce:raw', T: 'tomato:raw', M: 'meat:raw', B: 'bun:raw', K: 'mushroom:raw', Z: 'cheese:raw', F: 'fish:raw' };
+// マップの色（指定がなければ、明るい木のキッチン）
+const BASE_TH = { floor: ['#fff6e6', '#fbefdb', '#f2e2c8', '#eedbbd'], line: '#e0cba9', top: ['#e9b27a', '#d69a62'], face: '#8f5a33' };
+let TH = BASE_TH;
+const SOUP_COL = { soup: ['#e8462c', '#ff9a7a'], msoup: ['#9a6a3a', '#d8b48a'] };
+const isSoupK = k => k === 'soup' || k === 'msoup';
 const FLOOR = new Set(['.', '~', 'a', 'b']);
 const BELT = { '>': 0, 'v': Math.PI / 2, '<': Math.PI, '^': -Math.PI / 2 };
 
@@ -46,6 +51,7 @@ export function createRenderer(canvas) {
     const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height;
     const b = c.getContext('2d'); b.setTransform(dpr, 0, 0, dpr, 0, 0);
     const t = ts;
+    TH = Object.assign({}, BASE_TH, L.m.theme || {});
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
       const tt = tileAt(world, x, y), p = tileS(x, y);
       if (tt === '~') {
@@ -53,11 +59,11 @@ export function createRenderer(canvas) {
         b.fillStyle = gr; b.fillRect(p.x, p.y, t, t);
         b.strokeStyle = '#ffffffb0'; b.lineWidth = 2.5; b.beginPath(); b.moveTo(p.x + t * 0.2, p.y + t * 0.75); b.lineTo(p.x + t * 0.55, p.y + t * 0.35); b.moveTo(p.x + t * 0.5, p.y + t * 0.8); b.lineTo(p.x + t * 0.7, p.y + t * 0.55); b.stroke();
       } else {
-        const odd = (x + y) % 2;
-        const gr = b.createLinearGradient(p.x, p.y, p.x + t, p.y + t); gr.addColorStop(0, odd ? '#fff6e6' : '#fbefdb'); gr.addColorStop(1, odd ? '#f2e2c8' : '#eedbbd');
+        const odd = (x + y) % 2, F = TH.floor;
+        const gr = b.createLinearGradient(p.x, p.y, p.x + t, p.y + t); gr.addColorStop(0, odd ? F[0] : F[1]); gr.addColorStop(1, odd ? F[2] : F[3]);
         b.fillStyle = gr; b.fillRect(p.x, p.y, t, t);
       }
-      b.strokeStyle = '#e0cba9'; b.lineWidth = 1; b.strokeRect(p.x + 0.5, p.y + 0.5, t - 1, t - 1);
+      b.strokeStyle = TH.line; b.lineWidth = 1; b.strokeRect(p.x + 0.5, p.y + 0.5, t - 1, t - 1);
     }
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
       const tt = tileAt(world, x, y); if (FLOOR.has(tt) || tt === 'x') continue;
@@ -73,9 +79,9 @@ export function createRenderer(canvas) {
   }
   function counter(b, x, y, t, tt) {
     const top = t * 0.8;
-    b.fillStyle = tt === 'm' ? '#8d6a2e' : '#8f5a33'; rr(b, x + 1, y + 2, t - 2, t - 3, 6); b.fill();
+    b.fillStyle = tt === 'm' ? '#8d6a2e' : TH.face; rr(b, x + 1, y + 2, t - 2, t - 3, 6); b.fill();
     if (tt === 'm') { for (let k = 0; k < 5; k++) { b.fillStyle = k % 2 ? '#2b2b2b' : '#f3c21b'; b.fillRect(x + 3 + k * (t - 6) / 5, y + top + 1, (t - 6) / 5, t - top - 4); } }
-    const gr = b.createLinearGradient(x, y, x, y + top); gr.addColorStop(0, tt === 'm' ? '#f2cf86' : '#e9b27a'); gr.addColorStop(1, tt === 'm' ? '#ddb15f' : '#d69a62');
+    const gr = b.createLinearGradient(x, y, x, y + top); gr.addColorStop(0, tt === 'm' ? '#f2cf86' : TH.top[0]); gr.addColorStop(1, tt === 'm' ? '#ddb15f' : TH.top[1]);
     b.fillStyle = gr; rr(b, x + 1, y + 1, t - 2, top, 6); b.fill();
     b.strokeStyle = 'rgba(150,90,45,.25)'; b.lineWidth = 1.2;
     for (let k = 1; k < 4; k++) { b.beginPath(); b.moveTo(x + 4, y + top * k / 4 + Math.sin(x + k) * 1.5); b.bezierCurveTo(x + t * 0.4, y + top * k / 4 - 2, x + t * 0.6, y + top * k / 4 + 2, x + t - 4, y + top * k / 4); b.stroke(); }
@@ -140,10 +146,10 @@ export function createRenderer(canvas) {
     if (it.k === 'pan' || it.k === 'pot') {
       spr(it.k, cx, cy, s);
       if (it.k === 'pot') {
-        if (it.c[0] && it.c[0].k === 'soup') { g.fillStyle = '#e8462c'; g.beginPath(); g.arc(cx, cy, s * 0.26, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ff9a7a'; g.beginPath(); g.arc(cx - s * 0.08, cy - s * 0.06, s * 0.06, 0, Math.PI * 2); g.fill(); }
+        if (it.c[0] && isSoupK(it.c[0].k)) { const sc = SOUP_COL[it.c[0].k]; g.fillStyle = sc[0]; g.beginPath(); g.arc(cx, cy, s * 0.26, 0, Math.PI * 2); g.fill(); g.fillStyle = sc[1]; g.beginPath(); g.arc(cx - s * 0.08, cy - s * 0.06, s * 0.06, 0, Math.PI * 2); g.fill(); }
         else if (it.c[0] && it.c[0].st === 'burnt') spr('burnt', cx, cy, s * 0.6);
-        else { it.c.forEach((x, k) => spr('tomato:cut', cx + (k - 1) * s * 0.14, cy, s * 0.36)); }
-        if (!(it.c[0] && (it.c[0].k === 'soup' || it.c[0].st === 'burnt'))) for (let k = 0; k < 3; k++) { g.fillStyle = k < it.c.length ? '#ef4b3c' : '#ffffffaa'; g.strokeStyle = '#4a2c1a'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx + (k - 1) * s * 0.2, cy + s * 0.5, s * 0.07, 0, Math.PI * 2); g.fill(); g.stroke(); }
+        else { it.c.forEach((x, k) => spr(`${x.k}:cut`, cx + (k - 1) * s * 0.14, cy, s * 0.36)); }
+        if (!(it.c[0] && (isSoupK(it.c[0].k) || it.c[0].st === 'burnt'))) for (let k = 0; k < 3; k++) { g.fillStyle = k < it.c.length ? (it.c[0] && it.c[0].k === 'mushroom' ? '#b07a45' : '#ef4b3c') : '#ffffffaa'; g.strokeStyle = '#4a2c1a'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx + (k - 1) * s * 0.2, cy + s * 0.5, s * 0.07, 0, Math.PI * 2); g.fill(); g.stroke(); }
       } else if (it.c[0]) spr(itemKey(it.c[0]), cx - s * 0.06, cy, s * 0.56);
       return;
     }
@@ -216,12 +222,12 @@ export function createRenderer(canvas) {
       const c = world.cells[y * L.w + x]; if (!c) continue;
       const p = tileS(x, y), cx = p.x + t / 2, cy = p.y + t * 0.4;
       const it = c.item, stove = c.t === 'S' || c.t === 'P';
-      const cooking = stove && it && it.c && it.c.length && !(it.k === 'pot' && it.c.length < 3 && !(it.c[0] && it.c[0].k === 'soup')) && !(it.c[0] && it.c[0].st === 'burnt');
+      const cooking = stove && it && it.c && it.c.length && !(it.k === 'pot' && it.c.length < 3 && !(it.c[0] && isSoupK(it.c[0].k))) && !(it.c[0] && it.c[0].st === 'burnt');
       if (stove && cooking) { g.save(); g.shadowColor = '#ff7a00'; g.shadowBlur = 12; g.strokeStyle = `rgba(255,${130 + 50 * Math.sin(now / 100 + x)},40,.95)`; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, t * 0.3, 0, Math.PI * 2); g.stroke(); g.restore(); }
       if (it && c.t !== 'D') item(it, cx, cy, t * 0.78, now);
       if (c.t === 'C' && c.prog > 0) ring(p.x + t - 9, p.y + 9, 7, c.prog, '#3ddc84');
       if (it && stove && it.c && it.c.length) {
-        const done = it.k === 'pan' ? it.c[0].st === 'cooked' : it.c[0].k === 'soup';
+        const done = it.k === 'pan' ? it.c[0].st === 'cooked' : isSoupK(it.c[0].k);
         const burnt = it.c[0].st === 'burnt';
         if (!done && !burnt && it.p > 0) ring(p.x + t - 9, p.y + 9, 7, it.p, '#ffcf3d');
         if (done) {

@@ -4,11 +4,12 @@
    ・「次にやること」のひと言と、光らせる台
    ・注文カードの工程の進み具合 */
 
-import { grab, facing, tileAt, isSolid, CHOPPABLE, THROWABLE } from './sim.js';
+import { grab, facing, tileAt, isSolid, CHOPPABLE, THROWABLE, isSoup, ingKey } from './sim.js';
 import { RECIPES } from './maps.js';
 
-const NAME = { lettuce: 'レタス', tomato: 'トマト', meat: '肉', bun: 'バンズ', soup: 'スープ' };
-const CRATE_OF = { lettuce: 'L', tomato: 'T', meat: 'M', bun: 'B' };
+const NAME = { lettuce: 'レタス', tomato: 'トマト', meat: '肉', bun: 'バンズ', soup: 'スープ', mushroom: 'きのこ', cheese: 'チーズ', fish: '魚', msoup: 'きのこスープ' };
+const CRATE_OF = { lettuce: 'L', tomato: 'T', meat: 'M', bun: 'B', mushroom: 'K', cheese: 'Z', fish: 'F' };
+const SOUP_ING = { soup: 'tomato', msoup: 'mushroom' };
 const clone = o => o == null ? o : JSON.parse(JSON.stringify(o));
 const idx = (w, x, y) => y * w.L.w + x;
 const cellsWhere = (w, f) => { const r = []; for (let i = 0; i < w.cells.length; i++) { const c = w.cells[i]; if (c && f(c, i)) r.push({ x: i % w.L.w, y: Math.floor(i / w.L.w), c }); } return r; };
@@ -110,8 +111,8 @@ export function nextHint(world, who, ch) {
   const plateStack = cellsWhere(world, c => c.t === 'D');
   const serveWin = cellsWhere(world, c => c.t === 'W');
   const boardsFree = cellsWhere(world, c => c.t === 'C' && !c.item && !c.fire);
-  const matches = p => orders.some(o => { const need = RECIPES[o.r].need, have = p.c.map(x => x.k === 'soup' ? 'soup' : `${x.k}:${x.st}`); return need.length === have.length && need.every(n => have.includes(n)); });
-  const ready = cellsWhere(world, c => c.item && ((c.item.k === 'pan' && c.item.c[0] && c.item.c[0].st === 'cooked') || (c.item.k === 'pot' && c.item.c[0] && c.item.c[0].k === 'soup')));
+  const matches = p => orders.some(o => { const need = RECIPES[o.r].need, have = p.c.map(ingKey); return need.length === have.length && need.every(n => have.includes(n)); });
+  const ready = cellsWhere(world, c => c.item && ((c.item.k === 'pan' && c.item.c[0] && c.item.c[0].st === 'cooked') || (c.item.k === 'pot' && c.item.c[0] && isSoup(c.item.c[0].k))));
 
   if (h) {
     if (h.st === 'burnt' || (h.c && h.c.some(x => x.st === 'burnt'))) return H('焦げた物はゴミ箱へ', cellsWhere(world, c => c.t === 'X'));
@@ -122,8 +123,8 @@ export function nextHint(world, who, ch) {
       }
       const need = neededFor(orders, h.c);
       if (need) {
-        if (need === 'soup') { const pot = ready.filter(r => r.c.item.k === 'pot'); return pot.length ? H('なべのスープを皿に盛ろう', pot) : H('スープを煮よう（皿は台に置いておく）', freeCounters(world)); }
-        if (need === 'meat:cooked') { const pan = ready.filter(r => r.c.item.k === 'pan'); if (pan.length) return H('焼けた肉を皿にのせよう', pan); }
+        if (isSoup(need)) { const pot = ready.filter(r => r.c.item.k === 'pot' && r.c.item.c[0].k === need); return pot.length ? H('なべのスープを皿に盛ろう', pot) : H('スープを煮よう（皿は台に置いておく）', freeCounters(world)); }
+        if (need === 'meat:cooked' || need === 'fish:cooked') { const pan = ready.filter(r => r.c.item.k === 'pan' && `${r.c.item.c[0].k}:cooked` === need); if (pan.length) return H(`焼けた${NAME[need.split(':')[0]]}を皿にのせよう`, pan); }
         const src = cellsWhere(world, c => c.item && c.item.k !== 'plate' && `${c.item.k}:${c.item.st}` === need);
         if (src.length) return H(`${NAME[need.split(':')[0]]}を皿にのせよう`, src);
         return H(`${label(need)}がまだ。皿を台に置いて用意しよう`, freeCounters(world));
@@ -132,14 +133,15 @@ export function nextHint(world, who, ch) {
     }
     if (h.k === 'ext') return H('消火器は台に置いておこう', freeCounters(world));
     if (h.k === 'pan' || h.k === 'pot') {
-      const done = h.c[0] && (h.c[0].st === 'cooked' || h.c[0].k === 'soup');
+      const done = h.c[0] && (h.c[0].st === 'cooked' || isSoup(h.c[0].k));
       if (done) return H('皿に盛ろう（台の皿に向かって置く）', plates);
       return H('コンロに戻そう', cellsWhere(world, c => c.t === (h.k === 'pan' ? 'S' : 'P') && !c.item));
     }
     if (h.st === 'raw' && CHOPPABLE.includes(h.k)) return H(`まな板に置いて、${NAME[h.k]}を切ろう`, boardsFree);
-    if (h.k === 'meat' && h.st === 'cut') return H('フライパンに入れて焼こう', cellsWhere(world, c => c.item && c.item.k === 'pan' && !c.item.c.length));
-    if (h.k === 'tomato' && h.st === 'cut' && orders.some(o => o.r === 'soup')) {
-      const pots = cellsWhere(world, c => c.item && c.item.k === 'pot' && c.item.c.length < 3 && !(c.item.c[0] && c.item.c[0].k === 'soup'));
+    if ((h.k === 'meat' || h.k === 'fish') && h.st === 'cut') return H('フライパンに入れて焼こう', cellsWhere(world, c => c.item && c.item.k === 'pan' && !c.item.c.length));
+    const soupOf = { tomato: 'soup', mushroom: 'msoup' }[h.k];
+    if (soupOf && h.st === 'cut' && orders.some(o => o.r === soupOf)) {
+      const pots = cellsWhere(world, c => c.item && c.item.k === 'pot' && c.item.c.length < 3 && !(c.item.c[0] && (isSoup(c.item.c[0].k) || c.item.c[0].k !== h.k)));
       if (pots.length) return H(`なべに入れよう（あと${3 - pots[0].c.item.c.length}個で煮える）`, pots);
     }
     return H(`${NAME[h.k]}を皿にのせよう`, plates.length ? plates : plateStack);
@@ -157,7 +159,7 @@ export function nextHint(world, who, ch) {
     const st = stage(world, need);
     if (st >= 2) continue;
     if (st === 1) continue;   // 用意している最中
-    if (need === 'soup') return H('トマトを箱から取って、切ってなべへ', cellsWhere(world, c => c.t === 'T'));
+    if (isSoup(need)) { const ing = SOUP_ING[need]; return H(`${NAME[ing]}を箱から取って、切ってなべへ`, cellsWhere(world, c => c.t === CRATE_OF[ing])); }
     const k = need.split(':')[0];
     return H(`${NAME[k]}を箱から取ろう`, cellsWhere(world, c => c.t === CRATE_OF[k]));
   }
@@ -169,9 +171,9 @@ function reachOther(world, mine, i) {
   return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const nx = x + a, ny = y + b; if (nx < 0 || ny < 0 || nx >= world.L.w || ny >= world.L.h) return false; const t = tileAt(world, nx, ny); return !isSolid(t) && !mine[idx(world, nx, ny)]; });
 }
 const freeCounters = w => cellsWhere(w, c => c.t === '#' && !c.item && !c.fire).slice(0, 4);
-const label = need => need === 'soup' ? 'スープ' : ({ 'lettuce:cut': '切ったレタス', 'tomato:cut': '切ったトマト', 'bun:raw': 'バンズ', 'meat:cooked': '焼いた肉' })[need] || need;
+const label = need => isSoup(need) ? NAME[need] : ({ 'lettuce:cut': '切ったレタス', 'tomato:cut': '切ったトマト', 'bun:raw': 'バンズ', 'meat:cooked': '焼いた肉', 'cheese:cut': '切ったチーズ', 'fish:cooked': '焼いた魚' })[need] || need;
 function neededFor(orders, have) {
-  const hk = have.map(x => x.k === 'soup' ? 'soup' : `${x.k}:${x.st}`);
+  const hk = have.map(ingKey);
   for (const o of orders) { const need = RECIPES[o.r].need; if (hk.every(k => need.includes(k))) { const miss = need.filter(n => !hk.includes(n)); if (miss.length) return miss[0]; } }
   return null;
 }
@@ -182,9 +184,9 @@ function stage(world, need) {
   let s = 0;
   for (const it of items) {
     if (it.k === 'plate') continue;
-    if (need === 'soup') { if (it.k === 'pot' && it.c.length) s = Math.max(s, it.c[0].k === 'soup' ? 2 : 1); if (it.k === 'tomato' && it.st !== 'burnt') s = Math.max(s, 1); continue; }
+    if (isSoup(need)) { const ing = SOUP_ING[need]; if (it.k === 'pot' && it.c.length) s = Math.max(s, it.c[0].k === need ? 2 : it.c[0].k === ing ? 1 : 0); if (it.k === ing && it.st !== 'burnt') s = Math.max(s, 1); continue; }
     const [k, st] = need.split(':');
-    if (it.k === 'pan' && k === 'meat' && it.c[0]) { s = Math.max(s, it.c[0].st === 'cooked' ? 2 : it.c[0].st === 'cut' ? 1 : 0); continue; }
+    if (it.k === 'pan' && it.c[0] && it.c[0].k === k) { s = Math.max(s, it.c[0].st === 'cooked' ? 2 : it.c[0].st === 'cut' ? 1 : 0); continue; }
     if (it.k !== k) continue;
     if (it.st === st) s = 2; else if (it.st !== 'burnt') s = Math.max(s, 1);
   }
@@ -195,6 +197,9 @@ function stage(world, need) {
 export const STEPS = {
   salad: [{ k: 'lettuce:raw', need: 'lettuce:cut', how: '切る' }, { k: 'tomato:raw', need: 'tomato:cut', how: '切る' }],
   soup: [{ k: 'tomato:raw', need: 'soup', how: '×3 切→煮' }],
+  msoup: [{ k: 'mushroom:raw', need: 'msoup', how: '×3 切→煮' }],
+  cburger: [{ k: 'bun:raw', need: 'bun:raw', how: 'そのまま' }, { k: 'meat:raw', need: 'meat:cooked', how: '切→焼' }, { k: 'cheese:raw', need: 'cheese:cut', how: '切る' }],
+  fish: [{ k: 'fish:raw', need: 'fish:cooked', how: '切→焼' }],
   burger: [{ k: 'bun:raw', need: 'bun:raw', how: 'そのまま' }, { k: 'meat:raw', need: 'meat:cooked', how: '切→焼' }, { k: 'lettuce:raw', need: 'lettuce:cut', how: '切る' }],
 };
 export function orderProgress(world) {
@@ -203,13 +208,15 @@ export function orderProgress(world) {
   const add = (key, st) => pool.push({ key, st });
   const scan = it => {
     if (!it) return;
-    if (it.k === 'plate') { it.c.forEach(x => add(x.k === 'soup' ? 'soup' : `${x.k}:${x.st}`, 3)); return; }
-    if (it.k === 'pan') { if (it.c[0]) add('meat:cooked', it.c[0].st === 'cooked' ? 2 : it.c[0].st === 'cut' ? 1 : 0); return; }
-    if (it.k === 'pot') { if (it.c[0]) add('soup', it.c[0].k === 'soup' ? 2 : it.c[0].st === 'burnt' ? 0 : 1); return; }
+    if (it.k === 'plate') { it.c.forEach(x => add(ingKey(x), 3)); return; }
+    if (it.k === 'pan') { if (it.c[0]) add(`${it.c[0].k}:cooked`, it.c[0].st === 'cooked' ? 2 : it.c[0].st === 'cut' ? 1 : 0); return; }
+    if (it.k === 'pot') { if (it.c[0]) { const sk = isSoup(it.c[0].k) ? it.c[0].k : it.c[0].k === 'mushroom' ? 'msoup' : 'soup'; add(sk, isSoup(it.c[0].k) ? 2 : it.c[0].st === 'burnt' ? 0 : 1); } return; }
     if (!it.st || it.st === 'burnt') return;
-    const map = { 'lettuce:raw': ['lettuce:cut', 1], 'lettuce:cut': ['lettuce:cut', 2], 'tomato:raw': ['tomato:cut', 1], 'tomato:cut': ['tomato:cut', 2], 'meat:raw': ['meat:cooked', 1], 'meat:cut': ['meat:cooked', 1], 'bun:raw': ['bun:raw', 2] };
+    const map = { 'lettuce:raw': ['lettuce:cut', 1], 'lettuce:cut': ['lettuce:cut', 2], 'tomato:raw': ['tomato:cut', 1], 'tomato:cut': ['tomato:cut', 2], 'meat:raw': ['meat:cooked', 1], 'meat:cut': ['meat:cooked', 1], 'bun:raw': ['bun:raw', 2],
+      'cheese:raw': ['cheese:cut', 1], 'cheese:cut': ['cheese:cut', 2], 'fish:raw': ['fish:cooked', 1], 'fish:cut': ['fish:cooked', 1] };
     const m = map[`${it.k}:${it.st}`]; if (m) add(m[0], m[1]);
     if (it.k === 'tomato') add('soup', 1);
+    if (it.k === 'mushroom') add('msoup', 1);
   };
   world.cells.forEach(c => c && scan(c.item)); world.held.forEach(scan);
   return world.orders.map(o => STEPS[o.r].map(s => {

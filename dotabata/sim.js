@@ -33,11 +33,15 @@ export const DIFF = {
 };
 const D = w => DIFF[w.diff] || DIFF.normal;
 
-export const CHOPPABLE = ['lettuce', 'tomato', 'meat'];
-const CRATE = { L: 'lettuce', T: 'tomato', M: 'meat', B: 'bun' };
+export const CHOPPABLE = ['lettuce', 'tomato', 'meat', 'mushroom', 'cheese', 'fish'];
+const CRATE = { L: 'lettuce', T: 'tomato', M: 'meat', B: 'bun', K: 'mushroom', Z: 'cheese', F: 'fish' };
+// スープ：トマト3つ → soup ／ きのこ3つ → msoup
+export const isSoup = k => k === 'soup' || k === 'msoup';
+const SOUP_OF = { tomato: 'soup', mushroom: 'msoup' };
+const PAN_OK = ['meat', 'fish'];
 const BELT = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], 'v': [0, 1] };
 export const isBelt = t => !!BELT[t];
-const SOLID = new Set(['#', 'x', 'L', 'T', 'M', 'B', 'C', 'S', 'P', 'D', 'W', 'X', 'E', 'm', '>', '<', '^', 'v']);
+const SOLID = new Set(['#', 'x', 'L', 'T', 'M', 'B', 'K', 'Z', 'F', 'C', 'S', 'P', 'D', 'W', 'X', 'E', 'm', '>', '<', '^', 'v']);
 const BELT_STEP = 0.9;   // ベルトが1マス運ぶ間隔（秒）
 
 /* ---------- 地形 ---------- */
@@ -105,12 +109,12 @@ function addOrder(w) {
 }
 
 /* ---------- 物の判定 ---------- */
-export const ingKey = it => it.k === 'soup' ? 'soup' : `${it.k}:${it.st}`;
-const PLATEABLE = new Set(['lettuce:cut', 'tomato:cut', 'bun:raw', 'meat:cooked']);
+export const ingKey = it => isSoup(it.k) ? it.k : `${it.k}:${it.st}`;
+const PLATEABLE = new Set(['lettuce:cut', 'tomato:cut', 'bun:raw', 'meat:cooked', 'cheese:cut', 'fish:cooked']);
 function canPlate(plate, it) {
   if (!plate || plate.k !== 'plate' || !it) return false;
-  if (plate.c.some(x => x.k === 'soup')) return false;
-  if (it.k === 'soup') return plate.c.length === 0;
+  if (plate.c.some(x => isSoup(x.k))) return false;
+  if (isSoup(it.k)) return plate.c.length === 0;
   const key = ingKey(it);
   return PLATEABLE.has(key) && !plate.c.some(x => x.k === it.k);
 }
@@ -118,7 +122,7 @@ function plateMatches(plate, r) {
   const need = RECIPES[r].need, have = plate.c.map(ingKey);
   return need.length === have.length && need.every(n => have.includes(n));
 }
-const potReady = p => p && p.k === 'pot' && p.c.length && p.c[0].k === 'soup';
+const potReady = p => p && p.k === 'pot' && p.c.length && isSoup(p.c[0].k);
 const panReady = p => p && p.k === 'pan' && p.c.length && p.c[0].st === 'cooked';
 
 /* 手に持っている物 a と、置いてある物 b を合わせる。結果 { hand, cell } を返す（合わせられなければ null） */
@@ -126,23 +130,23 @@ function combine(a, b) {
   // 食材 → 皿・フライパン・なべ
   if (a.k !== 'plate' && a.k !== 'pan' && a.k !== 'pot' && a.k !== 'ext') {
     if (b.k === 'plate' && canPlate(b, a)) { b.c.push(strip(a)); return { hand: null, cell: b }; }
-    if (b.k === 'pan' && !b.c.length && a.k === 'meat' && a.st === 'cut') { b.c.push(strip(a)); b.p = 0; b.b = 0; b.f = 0; return { hand: null, cell: b }; }
-    if (b.k === 'pot' && b.c.length < 3 && a.k === 'tomato' && a.st === 'cut' && !potReady(b) && !b.c.some(x => x.st === 'burnt')) { b.c.push(strip(a)); b.p = 0; return { hand: null, cell: b }; }
+    if (b.k === 'pan' && !b.c.length && PAN_OK.includes(a.k) && a.st === 'cut') { b.c.push(strip(a)); b.p = 0; b.b = 0; b.f = 0; return { hand: null, cell: b }; }
+    if (b.k === 'pot' && b.c.length < 3 && SOUP_OF[a.k] && a.st === 'cut' && !potReady(b) && !b.c.some(x => x.st === 'burnt') && (!b.c.length || b.c[0].k === a.k)) { b.c.push(strip(a)); b.p = 0; return { hand: null, cell: b }; }
     return null;
   }
   // 皿を持っている → 置いてある食材・フライパン・なべ・皿の中身をのせる
   if (a.k === 'plate') {
     if (b.k === 'pan' && panReady(b) && canPlate(a, b.c[0])) { a.c.push(b.c.pop()); b.p = b.b = b.f = 0; return { hand: a, cell: b }; }
-    if (b.k === 'pot' && potReady(b) && canPlate(a, { k: 'soup' })) { a.c.push({ k: 'soup' }); b.c = []; b.p = b.b = b.f = 0; return { hand: a, cell: b }; }
+    if (b.k === 'pot' && potReady(b) && canPlate(a, { k: b.c[0].k })) { a.c.push({ k: b.c[0].k }); b.c = []; b.p = b.b = b.f = 0; return { hand: a, cell: b }; }
     if (!['plate', 'pan', 'pot', 'ext'].includes(b.k) && canPlate(a, b)) { a.c.push(strip(b)); return { hand: a, cell: null }; }
     return null;
   }
   // フライパン・なべを持っている → 置いてある皿へ盛る
   if (a.k === 'pan' && b.k === 'plate' && panReady(a) && canPlate(b, a.c[0])) { b.c.push(a.c.pop()); a.p = a.b = a.f = 0; return { hand: a, cell: b }; }
-  if (a.k === 'pot' && b.k === 'plate' && potReady(a) && canPlate(b, { k: 'soup' })) { b.c.push({ k: 'soup' }); a.c = []; a.p = a.b = a.f = 0; return { hand: a, cell: b }; }
+  if (a.k === 'pot' && b.k === 'plate' && potReady(a) && canPlate(b, { k: a.c[0].k })) { b.c.push({ k: a.c[0].k }); a.c = []; a.p = a.b = a.f = 0; return { hand: a, cell: b }; }
   return null;
 }
-const strip = it => it.k === 'soup' ? { k: 'soup' } : { k: it.k, st: it.st };
+const strip = it => isSoup(it.k) ? { k: it.k } : { k: it.k, st: it.st };
 
 /* ---------- コックの目の前のマス ---------- */
 export function facing(world, x, y, dx, dy) {
@@ -303,7 +307,7 @@ export function step(world, dt, chefs) {
     } else {
       const full = it.c.length >= 3;
       if (!potReady(it) && !it.c.some(x => x.st === 'burnt')) {
-        if (full) { it.p += dt / BOIL; if (it.p >= 1) { it.c = [{ k: 'soup' }]; it.p = 1; it.b = 0; w.seq++; emit(w, { k: 'done', i }); } }
+        if (full) { it.p += dt / BOIL; if (it.p >= 1) { it.c = [{ k: SOUP_OF[it.c[0].k] || 'soup' }]; it.p = 1; it.b = 0; w.seq++; emit(w, { k: 'done', i }); } }
       } else if (potReady(it)) { it.b += dt / (BURN * D(w).burn); if (it.b >= 1) { it.c = [{ k: 'tomato', st: 'burnt' }]; it.f = 0; w.seq++; emit(w, { k: 'burnt', i }); } }
       else { it.f += dt / (IGNITE * D(w).ignite); if (it.f >= 1 && !c.fire) ignite(w, i); }
     }

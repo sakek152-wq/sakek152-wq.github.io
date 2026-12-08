@@ -3,6 +3,7 @@
      .  床            ~  すべる床（氷）        1 2  コックの最初の位置（床）
      #  カウンター（物を1つ置ける）           x  壁（何も置けない）
      L  レタスの箱   T  トマトの箱   M  肉の箱   B  バンズの箱
+     K  きのこの箱   Z  チーズの箱   F  魚の箱
      C  まな板（作業で切る）
      S  コンロ＋フライパン   P  コンロ＋なべ
      D  お皿（何枚でも取れる）   W  提供口   X  ゴミ箱   E  消火器を置いたカウンター
@@ -15,6 +16,9 @@ export const RECIPES = {
   salad:  { name: 'サラダ',     icon: '🥗', need: ['lettuce:cut', 'tomato:cut'], life: 50, price: 400 },
   soup:   { name: 'トマトスープ', icon: '🍲', need: ['soup'], life: 55, price: 600 },
   burger: { name: 'ハンバーガー', icon: '🍔', need: ['bun:raw', 'meat:cooked', 'lettuce:cut'], life: 60, price: 800 },
+  msoup:  { name: 'きのこスープ', icon: '🍄', need: ['msoup'], life: 55, price: 700 },
+  cburger: { name: 'チーズバーガー', icon: '🧀', need: ['bun:raw', 'meat:cooked', 'cheese:cut'], life: 65, price: 1000 },
+  fish:   { name: '焼き魚',     icon: '🐟', need: ['fish:cooked'], life: 50, price: 600 },
 };
 
 export const MAPS = [
@@ -61,9 +65,10 @@ export const MAPS = [
   },
   {
     id: 'belt', name: 'ベルトコンベア食堂', blurb: 'ベルトにのせた物は流れていく。完成した皿は提供口まで運ばれる',
-    recipes: ['salad', 'burger'], every: 12,
+    theme: { floor: ['#e9eef3', '#dde4ec', '#cfd8e3', '#c3cedb'], line: '#b8c4d2', top: ['#c9d1da', '#aab5c2'], face: '#6f7c8c' },
+    recipes: ['salad', 'fish', 'burger'], every: 12,
     grid: [
-      'xLTMB#SS#Dxx',
+      'xLTMBFSS#Dxx',
       '#..........#',
       'C.1.....2..D',
       'C..........#',
@@ -74,10 +79,11 @@ export const MAPS = [
   },
   {
     id: 'dark', name: '停電キッチン', blurb: 'ときどき明かりが消える。見えるのはコックのまわりだけ',
-    recipes: ['salad', 'soup', 'burger'], every: 12,
+    theme: { floor: ['#e4dcef', '#d8cfe6', '#cfc4df', '#c2b6d6'], line: '#b6a8cc', top: ['#8a6a9a', '#6e5180'], face: '#4b3558' },
+    recipes: ['salad', 'soup', 'msoup'], every: 12,
     dark: { first: 18, every: 24, len: 8 },
     grid: [
-      'xLTMB#WW#SPx',
+      'xLTK##WW#SPx',
       '#..........#',
       'C.1..##..2.D',
       'C..........D',
@@ -88,10 +94,11 @@ export const MAPS = [
   },
   {
     id: 'warp', name: 'ワープ厨房', blurb: '2つの部屋はワープの床でつながっている。投げた物もワープ',
-    recipes: ['salad', 'burger'], every: 13,
+    theme: { floor: ['#e6f7f2', '#d6f0e8', '#c8e8de', '#b8dfd2'], line: '#a7d3c4', top: ['#7fcfc0', '#5bb3a3'], face: '#2f7f72' },
+    recipes: ['salad', 'burger', 'cburger'], every: 13,
     grid: [
       'xLTM#xx#SSWx',
-      '#....#x#...W',
+      'Z....#x#...W',
       'C.1.a#x#b.2#',
       'C....#x#...D',
       '#....#x#...D',
