@@ -1,8 +1,14 @@
-/* ゲームセンター：ゲーム一覧の登録簿
-   新しいゲームを追加するときは、ここに1つ足し、shared/shelf-art.js と shared/shelf.css に箱絵を足す。
-   kind: 'classic' … 既存のボードゲーム（各ゲームが自分の部屋の仕組みを持つ。hub-bridge.js が自動で部屋を作る・入る）
-         'arcade'  … 新作アクションゲーム（みんなの部屋の通信路をそのまま使う）
-   room: classic のゲームが localStorage に保存している「最後に入った部屋」のキー */
+/* ゲーム一覧（トップページの並びは、この順番そのまま）
+
+   ■ ゲームを入れ替えるとき
+     ・足す：ここに1行足すだけでトップに出る（箱絵は shared/shelf-art.js に足すと付く。なければ icon の絵文字で出る）
+     ・しまう：hidden: true を付けるとトップから消える（ページは残るので、あとで戻せる）
+     ・並べかえ：行の順番を入れ替える
+   ■ 項目
+     title / blurb（トップに出るひと言）/ color（箱の色）/ icon（箱絵がないときの絵）
+     kind: 'classic' … 前からあるボードゲーム（hub-bridge.js がゲームの部屋を自動で作る・入る）
+           'arcade'  … 新作（トップの部屋の通信路をそのまま使う）
+     room: classic のゲームが localStorage に保存している「最後に入った部屋」のキー */
 
 export const GAMES = [
   { id: 'tsuribashi-doubt', title: 'つり橋ダウト', path: '/tsuribashi-doubt/', min: 2, max: 4, kind: 'classic', genre: 'ボードゲーム', color: '#ff6b3d', icon: '🌉', room: 'tdRoom',
@@ -19,7 +25,9 @@ export const GAMES = [
     blurb: '話しながら爆弾を解除', desc: '爆弾は片方の画面に、解除マニュアルはもう片方に。通話で話しながら、2人で爆弾を解除する協力ゲーム。', tags: ['協力', '通話しながら'] },
 ];
 
-export const HUB_MAX = 10;
+export const HUB_MAX = 999;      // 固定の部屋は古い席が残るので、人数では断らない
+export const HOME_CODE = 'FUTA';  // 2人がいつも入る、固定の部屋のコード（arcade/FUTA）
+export const shown = () => GAMES.filter(g => !g.hidden);
 export const byId = id => GAMES.find(g => g.id === id);
 export const byPath = p => GAMES.find(g => g.path === p || g.path === p + '/');
 export const players = g => g.min === g.max ? `${g.min}人` : `${g.min}〜${g.max}人`;

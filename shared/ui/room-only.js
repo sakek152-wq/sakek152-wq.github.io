@@ -14,8 +14,8 @@ export function showRoomOnly(title) {
   document.head.appendChild(css);
   const d = document.createElement('div');
   d.className = 'roomOnly';
-  d.innerHTML = `<div class="c"><h1>${title}は<br>みんなの部屋で遊べます</h1>
-    <p>${oldInvite ? 'この招待リンクは使えなくなりました。' : ''}部屋をつくって友だちを招待したら、部屋の中でゲームを選んでね。</p>
-    <a href="/room/">みんなの部屋へ</a><a class="sub" href="/">← 保管庫のトップへ</a></div>`;
+  d.innerHTML = `<div class="c"><h1>${title}は<br>トップから遊べます</h1>
+    <p>${oldInvite ? 'この招待リンクは使えなくなりました。' : ''}トップのゲーム一覧でえらぶと、相手もいっしょに始まります。</p>
+    <a href="/">ゲーム一覧へ</a></div>`;
   document.body.appendChild(d);
 }

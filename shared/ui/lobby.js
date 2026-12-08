@@ -89,7 +89,7 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
       ${room.isHost
         ? (hubCode ? `<p class="tip">${st === 'open' ? 'まもなく始まります' : ''}</p>` : `<button class="big" id="lbStart" type="button" ${st === 'open' ? '' : 'disabled'}>対戦スタート</button>`)
         : `<p class="tip">${st === 'open' ? 'ホストが始めるのを待っています' : ''}</p>`}
-      <button class="ghost" id="lbLeave" type="button">${hubCode ? '← みんなの部屋へ' : '部屋を出る'}</button>
+      <button class="ghost" id="lbLeave" type="button">${hubCode ? '← ゲーム一覧へ' : '部屋を出る'}</button>
       <p class="err" role="status">${esc(msg)}</p>
     </div>`;
     if (el.querySelector('#lbShare')) el.querySelector('#lbShare').onclick = async () => {
@@ -164,7 +164,8 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
 
   function begin() {
     if (session) return;
-    const names = [0, 1].map(i => (room.seats[i] && room.seats[i].name) || (i === 0 ? 'ホスト' : 'ゲスト'));
+    const mine = (room.seats.find(s => s.uid === room.uid) || {}).name, theirs = room.other && room.other.name;
+    const names = room.isHost ? [mine || 'ホスト', theirs || 'ゲスト'] : [theirs || 'ホスト', mine || 'ゲスト'];
     session = {
       me: room.isHost ? 0 : 1, isHost: room.isHost, names, code: room.code, peer,
       sendFast: o => peer && peer.sendFast(o),
@@ -183,7 +184,7 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
     if (hubCode) {
       // みんなの部屋の席は残したまま戻る
       const p = peer; peer = null; session = null; room && room.close && room.close(); room = null;
-      setTimeout(() => { try { p && p.close(); } catch (e) {} location.href = '/room/#' + hubCode; }, 200);
+      setTimeout(() => { try { p && p.close(); } catch (e) {} location.href = '/'; }, 200);
       return;
     }
     const r = room; room = null; session = null; msgHandler = null; stateHandler = null;
@@ -220,7 +221,7 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
     try {
       const a = await getApi();
       const r = await a.join({ code, game: 'hub', name: ls.get('tdName') || 'ゲスト', max: HUB_MAX });
-      if (r.error) { el.innerHTML = '<div class="card lb"><h2>' + esc(title) + '</h2><p class="err">みんなの部屋に入れませんでした</p><a class="ghost" style="display:grid;place-items:center;text-decoration:none" href="/room/#' + esc(code) + '">← みんなの部屋へ</a></div>'; return; }
+      if (r.error) { el.innerHTML = '<div class="card lb"><h2>' + esc(title) + '</h2><p class="err">相手とつなげませんでした</p><a class="ghost" style="display:grid;place-items:center;text-decoration:none" href="/">← ゲーム一覧へ</a></div>'; return; }
       enterRoom(r.room);
     } catch (e) {
       el.innerHTML = '<div class="card lb"><h2>' + esc(title) + '</h2><p class="err">' + ERR.net + '</p></div>';

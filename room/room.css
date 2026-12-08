@@ -1,62 +1,59 @@
-/* みんなの部屋：保管庫のトップと同じ「夜の棚」の世界観 */
-:root{color-scheme:dark;--bg:#14121b;--ink:#f4efe4;--mute:#a8a2b6;--line:#2e2a3a;--card:#1e1b28;--hot:#ff6b3d}
+/* トップページ（ふたりの部屋）：夜の棚の世界観のまま、ゲームを選ぶことだけに絞った画面 */
+:root{color-scheme:dark;--bg:#14121b;--ink:#f4efe4;--mute:#a8a2b6;--line:#2e2a3a;--card:#1e1b28;--hot:#ff6b3d;--ok:#3ddc84}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:radial-gradient(ellipse at 50% -10%,#2a2440,transparent 60%),var(--bg);color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;min-height:100dvh}
-.wrap{max-width:1000px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-.back{color:var(--mute);font-size:14px;text-decoration:none}
-h1{font:400 clamp(30px,8vw,40px)/1.1 "Dela Gothic One",system-ui,sans-serif;margin:10px 0 0}
-h2{font:400 20px/1.2 "Dela Gothic One",system-ui,sans-serif;margin:22px 0 10px}
-.lead{color:var(--mute);margin:8px 0 18px;font-size:14px}
-.mute{color:var(--mute)}
-.panel{max-width:520px;background:var(--card);border-radius:20px;padding:16px;box-shadow:0 0 0 1px var(--line);display:grid;gap:12px}
-label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
-input{font:inherit;font-size:18px;color:var(--ink);background:#0c0b12;border:0;border-radius:12px;padding:12px 14px;box-shadow:0 0 0 1px var(--line);width:100%}
-input:focus{outline:none;box-shadow:0 0 0 2px var(--hot)}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#2a2440,transparent 60%),var(--bg);color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;min-height:100dvh;overflow-x:clip}
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
-.big{min-height:52px;border-radius:14px;font-weight:800;font-size:17px;color:#16120c;background:linear-gradient(90deg,var(--hot),#ffb03d)}
-.ghost{min-height:46px;border-radius:12px;background:#14121b;box-shadow:0 0 0 1px var(--line);font-weight:800;padding:0 16px}
-.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px}
-.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
-.join{display:grid;grid-template-columns:1fr auto;gap:8px}
-.join input{letter-spacing:.3em;text-transform:uppercase;font-weight:800}
-.err{margin:0;min-height:1.3em;font-size:13px;color:#ffb3a0;text-align:center}
-.code{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.code b{font:400 34px/1 "Dela Gothic One",system-ui,sans-serif;letter-spacing:.16em}
-.code small{display:block;color:var(--mute);font-size:12px}
-.members{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
-.members li{background:#14121b;border-radius:999px;padding:5px 12px;font-weight:800;font-size:14px;box-shadow:0 0 0 1px var(--line)}
-.members li.me{box-shadow:0 0 0 2px var(--hot)}
-.members em{font-style:normal;font-size:11px;color:var(--mute);margin-left:4px}
-.now{background:linear-gradient(90deg,#2a2440,#1e1b28);border-radius:16px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 0 0 1px var(--line)}
-.genre{color:var(--mute);font-size:13px;margin:14px 0 8px;font-weight:800}
-.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.game{position:relative;text-align:left;background:var(--card);border-radius:16px;padding:12px;box-shadow:0 0 0 1px var(--line);display:grid;gap:2px;min-height:108px}
-.game::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;border-radius:16px 0 0 16px;background:var(--c)}
-.game i{font-style:normal;font-size:26px}
-.game b{font-size:16px}
-.game span{font-size:12px;color:var(--mute)}
-.game small{font-size:11px;color:var(--c);font-weight:800}
-.game:not(:disabled):active{transform:scale(.98)}
-.game:disabled{opacity:.42;cursor:default}
-.hint{font-size:13px;color:var(--mute);text-align:center;margin:10px 0 0}
-.leave{margin-top:22px;width:100%}
-.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));translate:-50% 0;background:#f4efe4;color:#14121b;font-weight:800;padding:10px 16px;border-radius:999px;box-shadow:0 10px 30px #000a;z-index:9}
+.wrap{max-width:900px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.mute{color:var(--mute)}
 
-/* 部屋の情報（コード・招待・メンバー） */
-.bar{display:grid;gap:10px;background:var(--card);border-radius:20px;padding:14px 16px;box-shadow:0 0 0 1px var(--line);max-width:none}
-.bar .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.bar .acts{display:flex;gap:8px}
-/* ゲームの棚：トップページの箱（shared/shelf.css）をボタンとして使う */
-.genreH{font:400 18px/1.2 "Dela Gothic One",system-ui,sans-serif;margin:26px 0 0;color:var(--mute)}
-.shelf{margin-top:12px}
-button.box{font:inherit;color:inherit;text-align:left;border:0;padding:0;cursor:pointer;width:100%}
-.box.off{cursor:default}
-.box.off .art{filter:grayscale(.7) brightness(.6)}
-.box.off .play{background:#2e2a3a;color:var(--mute)}
-.box.off:hover,.box.off:focus-visible{transform:none;box-shadow:0 14px 40px #0008,0 0 0 1px var(--line)}
-.pickHint{color:var(--mute);font-size:14px;margin:6px 0 0}
-.preview{margin-top:30px}
-.preview .box{cursor:default}
-.box.wait{cursor:default}
-.box.wait .play{background:#2e2a3a;color:var(--ink)}
-.box.wait:hover,.box.wait:focus-visible{transform:none}
+/* 見出し：タイトルと自分の名前 */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font:400 clamp(22px,6vw,30px)/1.1 "Dela Gothic One",system-ui,sans-serif;margin:0}
+.me{font-weight:800;font-size:14px;padding:7px 12px;border-radius:999px;background:var(--card);box-shadow:0 0 0 1px var(--line);white-space:nowrap}
+.me i{font-style:normal;color:var(--mute);font-size:12px}
+.me[hidden]{display:none}
+
+/* 相手のようす（1行） */
+.pal{margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:8px 8px 8px 14px;border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--line);font-size:14px;color:var(--mute)}
+.pal span{display:flex;align-items:center;gap:8px}
+.pal span::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#5a546a}
+.pal b{color:var(--ink)}
+.pal.on span::before{background:var(--ok);box-shadow:0 0 0 4px #3ddc8426}
+.pal.go{background:linear-gradient(90deg,#3a2430,var(--card))}
+.pal.go span::before{background:var(--hot)}
+.pal.bad span::before{background:#e5484d}
+.pal button{flex:none;font-weight:800;font-size:14px;padding:8px 14px;border-radius:10px;background:var(--ink);color:var(--bg)}
+.pal.go button{background:var(--hot);color:#16120c}
+
+/* ゲーム一覧：スマホは2列、広い画面は3列 */
+.grid{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+@media (min-width:640px){.grid{grid-template-columns:repeat(3,1fr);gap:16px}}
+.tile{display:grid;grid-template-rows:auto 1fr;text-align:left;padding:0;border-radius:18px;overflow:hidden;background:var(--card);box-shadow:0 10px 28px #0007,0 0 0 1px var(--line);transition:transform .15s,box-shadow .15s}
+.tile:hover,.tile:focus-visible{outline:none;box-shadow:0 14px 34px #0009,0 0 0 2px var(--c)}
+.tile:active{transform:scale(.97)}
+.thumb{position:relative;aspect-ratio:360/210;overflow:hidden}
+.thumb .art{position:absolute;left:0;top:0;width:360px;height:210px;transform-origin:0 0;transform:scale(var(--s,.45))}
+.thumb .art.plain{display:grid;place-items:center;font-size:96px;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--c) 45%,#14121b),#14121b)}
+.tx{padding:9px 12px 12px;display:grid;gap:1px;border-top:3px solid var(--c)}
+.tx b{font:400 17px/1.25 "Dela Gothic One",system-ui,sans-serif}
+.tx span{font-size:12px;line-height:1.45;color:var(--mute)}
+
+/* 下のほう：アプリとして使う（たたんでおく） */
+.app{margin-top:30px;color:var(--mute);font-size:13px}
+.app summary{cursor:pointer;font-weight:800;width:max-content}
+.app ul{margin:8px 0 0;padding-left:1.2em;display:grid;gap:4px}
+.app b{color:var(--ink)}
+.app button{margin-top:10px;min-height:40px;padding:0 16px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:800}
+.app button[hidden],.app[hidden]{display:none}
+footer{margin-top:18px;color:#6f6980;font-size:11px}
+
+/* 名前の入力・移動中の表示 */
+.sheet{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:#0b0a10cc;backdrop-filter:blur(4px)}
+.sheet .card{width:min(340px,100%);display:grid;gap:12px;text-align:center;background:var(--card);border-radius:20px;padding:20px;box-shadow:0 0 0 1px var(--line),0 20px 50px #000a}
+.sheet b{font:400 20px/1.3 "Dela Gothic One",system-ui,sans-serif}
+.sheet input{font:inherit;font-size:18px;color:var(--ink);background:#0c0b12;border:0;border-radius:12px;padding:12px 14px;box-shadow:0 0 0 1px var(--line);width:100%;text-align:center}
+.sheet input:focus{outline:none;box-shadow:0 0 0 2px var(--hot)}
+.big{min-height:50px;border-radius:14px;font-weight:800;font-size:17px;color:#16120c;background:linear-gradient(90deg,var(--hot),#ffb03d)}
+.txt{background:none;color:var(--mute);font-size:14px}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));translate:-50% 0;background:#f4efe4;color:#14121b;font-weight:800;padding:10px 16px;border-radius:999px;box-shadow:0 10px 30px #000a;z-index:30}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

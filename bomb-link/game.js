@@ -189,7 +189,7 @@ if (/^[A-HJ-NP-Z]{4}$/.test(HUB)) {
   window.__lobby = lobby;
 } else if (Q.has('read')) {
   startMode('manual');
-  $('#quitBtn').onclick = () => { location.href = '/room/'; };
+  $('#quitBtn').onclick = () => { location.href = '/'; };
 } else if (!Q.has('practice')) {
   $('#menu').hidden = true;
   import('../shared/ui/room-only.js').then(m => {

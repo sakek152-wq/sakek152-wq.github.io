@@ -41,8 +41,8 @@ function run() {
     .hubCover a{display:inline-block;margin-top:12px;color:#14121b;background:#f4efe4;border-radius:12px;padding:10px 16px;text-decoration:none}`;
   document.head.appendChild(css);
   const back = document.createElement('button');
-  back.className = 'hubBack'; back.type = 'button'; back.textContent = '← みんなの部屋へ';
-  back.onclick = () => { location.href = '/room/#' + hub; };
+  back.className = 'hubBack'; back.type = 'button'; back.textContent = '← ゲーム一覧へ';
+  back.onclick = () => { location.href = '/'; };
   back.hidden = true;
   document.body.appendChild(back);
   // ボタンはゲームの「最初の画面」と「部屋の待ち画面」だけに出す（遊んでいる最中は操作の邪魔になるので出さない。
@@ -59,10 +59,10 @@ function run() {
     const inRoom = shown($('#lv')) || shown($('#st')) || shown($('#exitBtn'));
     if (inRoom && !entered) { entered = true; cover.hidden = true; }
     // ゲームの「退出」で最初の画面に戻ったら、そのままみんなの部屋へ
-    if (entered && shown($('#mk')) && !inRoom) { location.href = '/room/#' + hub; return; }
+    if (entered && shown($('#mk')) && !inRoom) { location.href = '/'; return; }
     const hide = !shown($('#lv'));
     if (back.hidden !== hide) back.hidden = hide;   // 変わったときだけ書く（監視が自分の変更に反応して止まらなくなるのを防ぐ）
-    document.querySelectorAll('a[href="../"], a[href="/"]').forEach(a => { a.setAttribute('href', '/room/#' + hub); a.title = 'みんなの部屋へ'; a.setAttribute('aria-label', 'みんなの部屋へ'); });
+    document.querySelectorAll('a[href="../"], a[href="/"]').forEach(a => { a.setAttribute('href', '/'); a.title = 'ゲーム一覧へ'; a.setAttribute('aria-label', 'ゲーム一覧へ'); });
   };
   new MutationObserver(tick).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
   setInterval(tick, 800);
@@ -103,7 +103,7 @@ function run() {
     setTimeout(() => {
       if (entered) return;
       const why = ($('.err') && $('.err').textContent.trim()) || 'ゲームの部屋に入れませんでした';
-      cover.innerHTML = `<div>${why}<br><a href="/room/#${hub}">← みんなの部屋へ</a></div>`;
+      cover.innerHTML = `<div>${why}<br><a href="/">← ゲーム一覧へ</a></div>`;
     }, 12000);
   })();
 
