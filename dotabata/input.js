@@ -3,7 +3,7 @@
    A（つかむ・置く）：押した瞬間に1回
    B（作業）：押している間ずっと（切る・消火） */
 
-export function createControls({ stickZone, knob, base, btnA, btnB, onGrab }) {
+export function createControls({ stickZone, knob, base, btnA, btnB, onGrab, onB }) {
   const st = { x: 0, y: 0, work: false };
   let sid = null, c0 = null;
   const R = 52;
@@ -23,7 +23,7 @@ export function createControls({ stickZone, knob, base, btnA, btnB, onGrab }) {
     knob.style.transform = `translate(${dx}px,${dy}px)`;
     const m = Math.min(1, d / R), dead = 0.18;
     if (m < dead) { st.x = st.y = 0; return; }
-    const f = (m - dead) / (1 - dead) / m;   // 遊びの分を引いて、0〜1 に伸ばす
+    const f = Math.min(1, (m - dead) / (0.7 - dead)) / m;   // 遊びの分を引き、7割倒せば全速
     st.x = dx / R * f; st.y = dy / R * f;
   };
   const up = e => { if (e.pointerId !== sid) return; sid = null; st.x = st.y = 0; knob.style.transform = ''; base.classList.remove('on'); };
@@ -38,7 +38,8 @@ export function createControls({ stickZone, knob, base, btnA, btnB, onGrab }) {
     el.addEventListener('contextmenu', e => e.preventDefault());
   };
   press(btnA, () => onGrab());
-  press(btnB, () => { st.work = true; }, () => { st.work = false; });
+  // 青ボタン：持っている食材は「投げる」（押した瞬間に1回）。それ以外は押している間「切る・消火」
+  press(btnB, () => { if (onB && onB()) return; st.work = true; }, () => { st.work = false; });
 
   // キーボード（矢印・WASD で移動、Space/J でつかむ、Shift/K で作業）
   const keys = new Set();
@@ -51,7 +52,7 @@ export function createControls({ stickZone, knob, base, btnA, btnB, onGrab }) {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].includes(k)) { keys.add(k); kv(); e.preventDefault(); }
     if ((k === ' ' || k === 'j') && !e.repeat) { onGrab(); e.preventDefault(); }
-    if (k === 'Shift' || k === 'k') st.work = true;
+    if ((k === 'Shift' || k === 'k') && !e.repeat) { if (!(onB && onB())) st.work = true; }
   });
   addEventListener('keyup', e => {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;

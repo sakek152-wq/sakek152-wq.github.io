@@ -8,7 +8,8 @@
 
 import { RECIPES, mapById } from './maps.js';
 
-export const DUR = 90;            // 1回の時間（秒）
+export const DUR = 90;            // 1回の時間（秒）の基本。選べる長さは DURS
+export const DURS = [90, 120, 180];
 export const COUNT = 3;           // 始まる前のカウントダウン
 const CHOP = 1.6;                 // 切るのにかかる時間（作業ボタンを押している時間）
 const COOK = 5;                   // フライパンで焼ける時間
@@ -18,7 +19,10 @@ const IGNITE = 4;                 // 焦げてから火が出るまで
 const SPREAD = 5;                 // 火が隣へ燃え移る間隔
 const PUT_OUT = 1.1;              // 消火にかかる時間
 const MAX_ORDERS = 5;
-const RUSH = [38, 68];            // ラッシュの時刻（秒）
+const RUSH = [38, 68];            // ラッシュの時刻（秒）：90秒のとき
+// 長さを変えたときのラッシュの時刻（90秒は元のまま）
+const rushTimes = dur => dur <= 90 ? RUSH : dur <= 120 ? [45, 88] : [50, 100, 148];
+const THROW_SPEED = 9, THROW_MAX = 7;   // 投げた物の速さ（マス/秒）と、届く距離（マス）
 
 /* 難しさ：「ふつう」は元のルールのまま（すべて 1 倍）。ほかは時間の長さだけを変える
    life 注文の期限 ／ every 注文の間隔 ／ burn 焦げるまで ／ ignite 火が出るまで ／ rush ラッシュで来る数 */
@@ -60,7 +64,7 @@ export const isSolid = t => SOLID.has(t);
 export const isIce = t => t === '~';
 
 /* ---------- 世界をつくる ---------- */
-export function createWorld(mapId, seed = 1, diff = 'normal', tut = false) {
+export function createWorld(mapId, seed = 1, diff = 'normal', tut = false, dur = DUR) {
   const L = parseMap(mapId);
   const cells = Array.from({ length: L.w * L.h }, () => null);
   const world = {
@@ -69,7 +73,7 @@ export function createWorld(mapId, seed = 1, diff = 'normal', tut = false) {
     orders: [], oid: 0, nextOrder: 0, rushDone: 0,
     held: [null, null],
     moveSide: 0, moveAt: L.m.moves ? L.m.moves.every : 0,
-    seq: 0, rnd: seed >>> 0 || 1, ev: [], evn: 0, gid: seed, diff: DIFF[diff] ? diff : 'normal', tut: !!tut,
+    seq: 0, rnd: seed >>> 0 || 1, ev: [], evn: 0, gid: seed, diff: DIFF[diff] ? diff : 'normal', tut: !!tut, dur: DURS.includes(dur) ? dur : DUR, fly: [], floor: [],
   };
   for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
     const i = y * L.w + x, b = L.base[i];
@@ -152,6 +156,13 @@ export function facing(world, x, y, dx, dy) {
 /* ---------- つかむ・置く（A ボタン） ---------- */
 export function grab(world, who, x, y, dx, dy) {
   if (world.phase !== 'play') return false;
+  // 手が空いていて、目の前（足元）に落ちている物があれば拾う
+  if (!world.held[who] && world.floor && world.floor.length) {
+    const px = x + dx * 0.55, py = y + dy * 0.55;
+    let best = -1, bd = 0.75;
+    world.floor.forEach((f, k) => { const d = Math.min(Math.hypot(f.x - px, f.y - py), Math.hypot(f.x - x, f.y - y)); if (d < bd) { bd = d; best = k; } });
+    if (best >= 0) { const f = world.floor.splice(best, 1)[0]; world.held[who] = f.it; world.seq++; emit(world, { k: 'take', who, x: Math.floor(f.x), y: Math.floor(f.y) }); return true; }
+  }
   const f = facing(world, x, y, dx, dy); if (!f) return false;
   const i = f.y * world.L.w + f.x, c = world.cells[i]; if (!c) return false;
   if (c.fire > 0) { emit(world, { k: 'hot', who }); return false; }
@@ -190,6 +201,50 @@ export function grab(world, who, x, y, dx, dy) {
   return done('plate');
 }
 
+/* ---------- 投げる（食材だけ） ----------
+   向いている方へ飛び、最初にぶつかった台に置かれる（皿・フライパン・なべに入るものは入る）。
+   置けないときは手前の床に落ちる。途中で手が空いているコックに当たると、その人がキャッチする */
+export const THROWABLE = it => !!it && !['plate', 'pan', 'pot', 'ext'].includes(it.k);
+export function throwItem(world, who, x, y, dx, dy) {
+  if (world.phase !== 'play') return false;
+  const it = world.held[who]; if (!THROWABLE(it)) return false;
+  const m = Math.hypot(dx, dy) || 1;
+  world.held[who] = null;
+  (world.fly || (world.fly = [])).push({ it, x, y, dx: dx / m, dy: dy / m, d: 0, who });
+  world.seq++; emit(world, { k: 'throw', who });
+  return true;
+}
+function dropFloor(w, it, x, y) {
+  // 壁や台の中に落ちないよう、床のマスの中に収める
+  let fx = x, fy = y;
+  if (isSolid(tileAt(w, Math.floor(fx), Math.floor(fy)))) { fx = Math.floor(x) + 0.5; fy = Math.floor(y) + 0.5; }
+  (w.floor || (w.floor = [])).push({ it, x: fx, y: fy });
+  if (w.floor.length > 12) w.floor.shift();
+  w.seq++; emit(w, { k: 'drop', x: Math.floor(fx), y: Math.floor(fy) });
+}
+function stepFly(w, dt, chefs) {
+  if (!w.fly || !w.fly.length) return;
+  for (const f of w.fly.slice()) {
+    const step = THROW_SPEED * dt, px = f.x, py = f.y;
+    f.x += f.dx * step; f.y += f.dy * step; f.d += step;
+    // キャッチ
+    const ci = chefs.findIndex((ch, k) => ch && k !== f.who && !w.held[k] && Math.hypot(ch.x - f.x, ch.y - f.y) < 0.5);
+    if (ci >= 0) { w.held[ci] = f.it; w.fly = w.fly.filter(x => x !== f); w.seq++; emit(w, { k: 'catch', who: ci }); continue; }
+    const tx = Math.floor(f.x), ty = Math.floor(f.y);
+    if (isSolid(tileAt(w, tx, ty))) {
+      w.fly = w.fly.filter(x => x !== f);
+      const c = w.cells[ty * w.L.w + tx];
+      if (c && !c.fire) {
+        if (c.t === 'X') { w.seq++; emit(w, { k: 'trash', who: f.who, x: tx, y: ty }); continue; }
+        if (!c.item && !['S', 'P', 'D', 'W'].includes(c.t)) { c.item = f.it; c.prog = 0; w.seq++; emit(w, { k: 'land', x: tx, y: ty }); continue; }
+        if (c.item) { const r = combine(f.it, c.item); if (r && r.hand === null) { c.item = r.cell; w.seq++; emit(w, { k: 'land', x: tx, y: ty }); continue; } }
+      }
+      dropFloor(w, f.it, px, py); continue;
+    }
+    if (f.d >= THROW_MAX) { w.fly = w.fly.filter(x => x !== f); dropFloor(w, f.it, f.x, f.y); }
+  }
+}
+
 /* ---------- 毎ステップ ----------
    chefs: [{ x, y, dx, dy, work }]（work = 作業ボタンを押しているか） */
 export function step(world, dt, chefs) {
@@ -201,6 +256,7 @@ export function step(world, dt, chefs) {
   }
   if (w.phase !== 'play') return;
   w.t += dt;
+  stepFly(w, dt, chefs);
 
   // 作業：切る・消火
   chefs.forEach((ch, who) => {
@@ -261,11 +317,12 @@ export function step(world, dt, chefs) {
   if (w.tut) { if (!w.orders.length) { addOrder(w); w.seq++; } return; }
   for (const o of w.orders.slice()) if (w.t - o.t0 > o.life) { w.orders = w.orders.filter(x => x !== o); w.failed++; w.seq++; emit(w, { k: 'expire', r: o.r }); }
   if (w.t >= w.nextOrder) { addOrder(w); w.nextOrder = w.t + w.L.m.every * D(w).every; w.seq++; }
-  if (w.rushDone < RUSH.length && w.t >= RUSH[w.rushDone]) {
+  const RT = rushTimes(w.dur || DUR);
+  if (w.rushDone < RT.length && w.t >= RT[w.rushDone]) {
     w.rushDone++; for (let k = 0; k < D(w).rush; k++) addOrder(w);
     w.nextOrder = w.t + w.L.m.every * D(w).every; w.seq++; emit(w, { k: 'rush' });
   }
-  if (!w.orders.length && w.t < DUR - 3) { addOrder(w); w.seq++; }
+  if (!w.orders.length && w.t < (w.dur || DUR) - 3) { addOrder(w); w.seq++; }
 
   // 動くカウンター
   const mv = w.L.m.moves;
@@ -278,7 +335,7 @@ export function step(world, dt, chefs) {
     w.moveSide = 1 - w.moveSide; w.seq++; emit(w, { k: 'move' });
   }
 
-  if (w.t >= DUR) { w.t = DUR; w.phase = 'over'; w.seq++; emit(w, { k: 'over' }); }
+  if (w.t >= (w.dur || DUR)) { w.t = w.dur || DUR; w.phase = 'over'; w.seq++; emit(w, { k: 'over' }); }
 }
 
 function ignite(w, i) {
@@ -292,7 +349,7 @@ function ignite(w, i) {
 export const CHEF_R = 0.32, SPEED = 3.7;
 export function moveChef(world, ch, inp, dt, other) {
   const ice = isIce(tileAt(world, Math.floor(ch.x), Math.floor(ch.y)));
-  const k = ice ? 2.2 : 14;
+  const k = ice ? 2.2 : 40;   // ふつうの床はほぼ遅れなし（約25ms）。氷の上だけすべる
   const tx = inp.x * SPEED, ty = inp.y * SPEED;
   ch.vx += (tx - ch.vx) * Math.min(1, k * dt);
   ch.vy += (ty - ch.vy) * Math.min(1, k * dt);
@@ -331,4 +388,4 @@ function unstick(world, ch) {
 /* ---------- 通信用：送るときは地形（L）を除く ---------- */
 export function pack(w) { const { L, ...rest } = w; return rest; }
 export function unpack(o) { return { ...o, L: parseMap(o.map) }; }
-export const remain = w => Math.max(0, DUR - Math.max(0, w.t));
+export const remain = w => Math.max(0, (w.dur || DUR) - Math.max(0, w.t));

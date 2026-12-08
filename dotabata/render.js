@@ -211,7 +211,15 @@ export function createRenderer(canvas) {
       }
     }
     if (aim) { const p = tileS(aim.x, aim.y); g.strokeStyle = aim.ok ? '#ffffff' : '#ffffff70'; g.lineWidth = 3; g.setLineDash([7, 5]); rr(g, p.x + 3, p.y + 3, t - 6, t - 6, 7); g.stroke(); g.setLineDash([]); }
+    // 床に落ちている物
+    (world.floor || []).forEach(f => { const p = toS(f.x, f.y); g.fillStyle = 'rgba(60,30,10,.22)'; g.beginPath(); g.ellipse(p.x, p.y + t * 0.18, t * 0.26, t * 0.1, 0, 0, Math.PI * 2); g.fill(); item(f.it, p.x, p.y, t * 0.62, now); });
     chefs.map((c, k) => c && { c, k, y: toS(c.x, c.y).y }).filter(Boolean).sort((a, b) => a.y - b.y).forEach(o => chef(o.c, o.k, me, now));
+    // 飛んでいる物（山なりに・くるくる回る）
+    (world.fly || []).forEach(f => {
+      const p = toS(f.x, f.y), h = Math.sin(Math.min(1, f.d / 3) * Math.PI) * t * 0.45 + t * 0.15;
+      g.fillStyle = 'rgba(60,30,10,.2)'; g.beginPath(); g.ellipse(p.x, p.y + t * 0.15, t * 0.22, t * 0.08, 0, 0, Math.PI * 2); g.fill();
+      g.save(); g.translate(p.x, p.y - h); g.rotate(f.d * 4); item(f.it, 0, 0, t * 0.62, now); g.restore();
+    });
     for (let i = 0; i < world.cells.length; i++) {
       const c = world.cells[i]; if (!c || !c.fire) continue;
       const p = tileS(i % L.w, Math.floor(i / L.w));

@@ -4,7 +4,7 @@
    ・「次にやること」のひと言と、光らせる台
    ・注文カードの工程の進み具合 */
 
-import { grab, facing, tileAt, isSolid, CHOPPABLE } from './sim.js';
+import { grab, facing, tileAt, isSolid, CHOPPABLE, THROWABLE } from './sim.js';
 import { RECIPES } from './maps.js';
 
 const NAME = { lettuce: 'レタス', tomato: 'トマト', meat: '肉', bun: 'バンズ', soup: 'スープ' };
@@ -15,6 +15,7 @@ const cellsWhere = (w, f) => { const r = []; for (let i = 0; i < w.cells.length;
 
 /* ---------- つかむ・置く を試す（世界の写しで） ---------- */
 export function tryGrab(world, who, ch) {
+  if (!world.held[who] && world.floor && world.floor.some(fl => Math.min(Math.hypot(fl.x - ch.x - ch.dx * 0.55, fl.y - ch.y - ch.dy * 0.55), Math.hypot(fl.x - ch.x, fl.y - ch.y)) < 0.75)) return { ok: true, label: '拾う', kind: 'take' };
   const f = facing(world, ch.x, ch.y, ch.dx, ch.dy);
   if (!f) return { ok: false, label: 'つかむ', why: '目の前に台がない' };
   const i = idx(world, f.x, f.y), c = world.cells[i];
@@ -58,6 +59,7 @@ function whyNot(w, who, c) {
 export function workInfo(world, who, ch) {
   const h = world.held[who];
   if (h && h.k === 'ext') return { ok: true, label: '消火' };
+  if (THROWABLE(h)) return { ok: true, label: '投げる' };
   const f = facing(world, ch.x, ch.y, ch.dx, ch.dy);
   const c = f && world.cells[idx(world, f.x, f.y)];
   if (c && c.t === 'C' && c.item && CHOPPABLE.includes(c.item.k) && c.item.st === 'raw') return h ? { ok: false, label: '切る', why: '手を空けてから切る' } : { ok: true, label: '切る' };
@@ -93,7 +95,7 @@ export function nextHint(world, who, ch) {
     if (ok.length || !cells.length) return { text, cells: ok };
     // 自分からは届かない：真ん中のカウンターに置いて渡す
     const share = cellsWhere(world, (c, i) => c.t !== 'x' && !c.item && !c.fire && can({ x: i % world.L.w, y: Math.floor(i / world.L.w) }) && reachOther(world, mine, i));
-    return h ? { text: '相手側の台が必要：カウンターに置いて渡そう', cells: share } : { text: needOther || text, cells: [] };
+    return h ? { text: THROWABLE(h) ? '相手側で使う：カウンターに置くか、相手に投げて渡そう' : '相手側の台が必要：カウンターに置いて渡そう', cells: share } : { text: needOther || text, cells: [] };
   };
   const fires = cellsWhere(world, c => c.fire > 0);
   if (fires.length) {

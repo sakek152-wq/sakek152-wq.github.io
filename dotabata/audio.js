@@ -172,6 +172,7 @@ export const audio = {
   get bgmName() { return seq.name; },
 
   ui: se(t => { osc('sine', 880, t, 0.05, 0.12, seBus); }),
+  throw: se(t => { noise(t, 0.22, 0.2, seBus, 'bandpass', 900, 1.2, 3.5); osc('sine', 500, t, 0.18, 0.08, seBus, { slide: 1.8 }); }),
   take: se(t => { osc('sine', 620, t, 0.06, 0.22, seBus, { slide: 1.5 }); osc('triangle', 1240, t + 0.03, 0.05, 0.08, seBus); }),
   put: se(t => { osc('sine', 260, t, 0.08, 0.3, seBus, { slide: 0.7 }); noise(t, 0.03, 0.08, seBus, 'lowpass', 900); }),
   chop: se(t => { noise(t, 0.035, 0.22, seBus, 'bandpass', 3200, 2); osc('sine', 1500 + Math.random() * 300, t, 0.025, 0.12, seBus); }),
