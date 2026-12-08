@@ -77,6 +77,9 @@ function reach(world, x0, y0) {
       const nx = x + a, ny = y + b; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const j = idx(world, nx, ny); if (seen[j] || isSolid(tileAt(world, nx, ny))) continue;
       seen[j] = 1; q.push([nx, ny]);
+      // ワープの床はもう片方とつながっている
+      const pt = tileAt(world, nx, ny), P = world.L.portal;
+      if ((pt === 'a' || pt === 'b') && P && P.a && P.b) { const o = P[pt === 'a' ? 'b' : 'a'], ox = Math.floor(o.x), oy = Math.floor(o.y), k = idx(world, ox, oy); if (!seen[k]) { seen[k] = 1; q.push([ox, oy]); } }
     }
   }
   return seen;
@@ -113,7 +116,10 @@ export function nextHint(world, who, ch) {
   if (h) {
     if (h.st === 'burnt' || (h.c && h.c.some(x => x.st === 'burnt'))) return H('焦げた物はゴミ箱へ', cellsWhere(world, c => c.t === 'X'));
     if (h.k === 'plate') {
-      if (h.c.length && matches(h)) return H('完成！ 提供口へ出そう', serveWin);
+      if (h.c.length && matches(h)) {
+        const belts = cellsWhere(world, c => '><^v'.includes(c.t) && !c.item);
+        return H(belts.length ? '完成！ 提供口へ出すか、ベルトにのせよう' : '完成！ 提供口へ出そう', serveWin.concat(belts.slice(0, 3)));
+      }
       const need = neededFor(orders, h.c);
       if (need) {
         if (need === 'soup') { const pot = ready.filter(r => r.c.item.k === 'pot'); return pot.length ? H('なべのスープを皿に盛ろう', pot) : H('スープを煮よう（皿は台に置いておく）', freeCounters(world)); }

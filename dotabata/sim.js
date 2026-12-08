@@ -35,19 +35,23 @@ const D = w => DIFF[w.diff] || DIFF.normal;
 
 export const CHOPPABLE = ['lettuce', 'tomato', 'meat'];
 const CRATE = { L: 'lettuce', T: 'tomato', M: 'meat', B: 'bun' };
-const SOLID = new Set(['#', 'x', 'L', 'T', 'M', 'B', 'C', 'S', 'P', 'D', 'W', 'X', 'E', 'm']);
+const BELT = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], 'v': [0, 1] };
+export const isBelt = t => !!BELT[t];
+const SOLID = new Set(['#', 'x', 'L', 'T', 'M', 'B', 'C', 'S', 'P', 'D', 'W', 'X', 'E', 'm', '>', '<', '^', 'v']);
+const BELT_STEP = 0.9;   // ベルトが1マス運ぶ間隔（秒）
 
 /* ---------- 地形 ---------- */
 export function parseMap(id) {
   const m = mapById(id);
   const h = m.grid.length, w = m.grid[0].length;
-  const base = [], spawn = [];
+  const base = [], spawn = [], portal = {};
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     let c = m.grid[y][x];
     if (c === '1' || c === '2') { spawn[+c - 1] = { x: x + 0.5, y: y + 0.5 }; c = '.'; }
+    if (c === 'a' || c === 'b') portal[c] = { x: x + 0.5, y: y + 0.5 };
     base.push(c);
   }
-  return { m, w, h, base, spawn };
+  return { m, w, h, base, spawn, portal };
 }
 
 /* その座標のマスの種類（動くカウンターの今の位置も反映） */
@@ -73,11 +77,11 @@ export function createWorld(mapId, seed = 1, diff = 'normal', tut = false, dur =
     orders: [], oid: 0, nextOrder: 0, rushDone: 0,
     held: [null, null],
     moveSide: 0, moveAt: L.m.moves ? L.m.moves.every : 0,
-    seq: 0, rnd: seed >>> 0 || 1, ev: [], evn: 0, gid: seed, diff: DIFF[diff] ? diff : 'normal', tut: !!tut, dur: DURS.includes(dur) ? dur : DUR, fly: [], floor: [],
+    seq: 0, rnd: seed >>> 0 || 1, ev: [], evn: 0, gid: seed, diff: DIFF[diff] ? diff : 'normal', tut: !!tut, money: 0, beltT: 0, darkOn: false, dur: DURS.includes(dur) ? dur : DUR, fly: [], floor: [],
   };
   for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
     const i = y * L.w + x, b = L.base[i];
-    if (b === 'm') continue;
+    if (b === 'm' || b === 'a' || b === 'b') continue;
     if (!isSolid(b)) continue;
     const c = { t: b, item: null, prog: 0, fire: 0 };
     if (b === 'S') c.item = { k: 'pan', c: [], p: 0, b: 0, f: 0 };
@@ -186,8 +190,8 @@ export function grab(world, who, x, y, dx, dy) {
     const o = world.orders.find(o => plateMatches(hand, o.r));
     if (!o) { world.wrong++; return done('wrong'); }
     world.orders = world.orders.filter(x => x !== o);
-    world.served++; world.held[who] = null;
-    return done('serve', { r: o.r });
+    world.served++; world.money = (world.money || 0) + RECIPES[o.r].price; (world.sold || (world.sold = [])).push(o.r); world.held[who] = null;
+    return done('serve', { r: o.r, price: RECIPES[o.r].price });
   }
   if (c.t === 'D' && !c.item) return false;
   if (!c.item) {
@@ -231,7 +235,12 @@ function stepFly(w, dt, chefs) {
     const ci = chefs.findIndex((ch, k) => ch && k !== f.who && !w.held[k] && Math.hypot(ch.x - f.x, ch.y - f.y) < 0.5);
     if (ci >= 0) { w.held[ci] = f.it; w.fly = w.fly.filter(x => x !== f); w.seq++; emit(w, { k: 'catch', who: ci }); continue; }
     const tx = Math.floor(f.x), ty = Math.floor(f.y);
-    if (isSolid(tileAt(w, tx, ty))) {
+    const pt = tileAt(w, tx, ty), P = w.L.portal;
+    if ((pt === 'a' || pt === 'b') && P.a && P.b && f.warp !== pt) {
+      const to = P[pt === 'a' ? 'b' : 'a']; f.x = to.x; f.y = to.y; f.warp = pt === 'a' ? 'b' : 'a'; w.seq++; emit(w, { k: 'warp', x: tx, y: ty }); continue;
+    }
+    if (pt !== 'a' && pt !== 'b') f.warp = null;
+    if (isSolid(pt)) {
       w.fly = w.fly.filter(x => x !== f);
       const c = w.cells[ty * w.L.w + tx];
       if (c && !c.fire) {
@@ -324,6 +333,16 @@ export function step(world, dt, chefs) {
   }
   if (!w.orders.length && w.t < (w.dur || DUR) - 3) { addOrder(w); w.seq++; }
 
+  // ベルトコンベア：一定の間隔で、のせた物を1マス進める
+  w.beltT = (w.beltT || 0) + dt;
+  if (w.beltT >= BELT_STEP) { w.beltT -= BELT_STEP; stepBelts(w); }
+  // 停電
+  const dk = w.L.m.dark;
+  if (dk) {
+    const on = w.t >= dk.first && ((w.t - dk.first) % dk.every) < dk.len;
+    if (on !== !!w.darkOn) { w.darkOn = on; w.seq++; emit(w, { k: on ? 'dark' : 'light' }); }
+  }
+
   // 動くカウンター
   const mv = w.L.m.moves;
   if (mv && w.t >= w.moveAt) {
@@ -337,6 +356,34 @@ export function step(world, dt, chefs) {
 
   if (w.t >= (w.dur || DUR)) { w.t = w.dur || DUR; w.phase = 'over'; w.seq++; emit(w, { k: 'over' }); }
 }
+
+function stepBelts(w) {
+  const moves = [];
+  for (let i = 0; i < w.cells.length; i++) {
+    const c = w.cells[i]; if (!c || !BELT[c.t] || !c.item || c.fire) continue;
+    const [dx, dy] = BELT[c.t], x = i % w.L.w + dx, y = Math.floor(i / w.L.w) + dy;
+    if (x < 0 || y < 0 || x >= w.L.w || y >= w.L.h) continue;
+    const j = y * w.L.w + x, d = w.cells[j]; if (!d || d.fire) continue;
+    moves.push([i, j]);
+  }
+  let moved = false;
+  for (const [i, j] of moves) {
+    const c = w.cells[i], d = w.cells[j]; if (!c.item) continue;
+    if (d.t === 'W') {   // 提供口へ流れ着いた
+      const it = c.item; if (it.k !== 'plate' || !it.c.length) continue;
+      const o = w.orders.find(o => plateMatches(it, o.r));
+      if (!o) continue;   // 注文にない皿は、ベルトの端で止まる
+      w.orders = w.orders.filter(x => x !== o); w.served++; w.money = (w.money || 0) + RECIPES[o.r].price; (w.sold || (w.sold = [])).push(o.r); c.item = null; c.prog = 0;
+      w.seq++; emit(w, { k: 'serve', who: -1, x: j % w.L.w, y: Math.floor(j / w.L.w), r: o.r, price: RECIPES[o.r].price }); continue;
+    }
+    if (d.t === 'X') { c.item = null; w.seq++; emit(w, { k: 'trash', who: -1, x: j % w.L.w, y: Math.floor(j / w.L.w) }); continue; }
+    if (d.item || ['S', 'P', 'D'].includes(d.t)) continue;
+    d.item = c.item; d.prog = 0; c.item = null; c.prog = 0; moved = true;
+  }
+  if (moved) w.seq++;
+}
+/* 停電中か（描画用） */
+export const isDark = w => !!w.darkOn;
 
 function ignite(w, i) {
   const c = w.cells[i]; if (!c || c.fire) return;
@@ -361,6 +408,11 @@ export function moveChef(world, ch, inp, dt, other) {
     if (d > 0.0001 && d < min) { ch.x += ddx / d * (min - d); ch.y += ddy / d * (min - d); collide(world, ch, 'x'); collide(world, ch, 'y'); }
   }
   unstick(world, ch);
+  // ワープの床：乗った瞬間にもう片方へ（着いた床から一度降りるまでは戻らない）
+  const P = world.L.portal, here = tileAt(world, Math.floor(ch.x), Math.floor(ch.y));
+  if ((here === 'a' || here === 'b') && P && P.a && P.b) {
+    if (ch.warpLock !== here) { const to = P[here === 'a' ? 'b' : 'a']; ch.x = to.x; ch.y = to.y; ch.warpLock = here === 'a' ? 'b' : 'a'; ch.warped = (ch.warped || 0) + 1; }
+  } else ch.warpLock = null;
 }
 function collide(world, ch, axis) {
   const r = CHEF_R;

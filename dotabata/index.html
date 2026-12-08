@@ -19,7 +19,7 @@
 <header id="hud">
   <div class="row">
     <div class="timer" id="timer"><b id="time">1:30</b></div>
-    <div class="score" id="scoreBox"><img id="scoreIc" alt=""><b id="served">0</b><small>品</small></div>
+    <div class="score" id="scoreBox"><img id="scoreIc" alt=""><span class="sv"><b id="served">¥0</b><small id="servedN">0品</small></span></div>
     <div class="combo" id="combo" hidden></div>
     <span class="sp"></span>
     <span id="pzSlot"></span>
@@ -86,7 +86,9 @@
   <div class="card res">
     <div class="stars" id="rStars"><i></i><i></i><i></i></div>
     <p class="mapname" id="rMap"></p>
-    <h2 class="big-num"><span id="rServed">0</span><small>品</small></h2>
+    <p class="tot">売上</p>
+    <h2 class="big-num"><span id="rServed">¥0</span></h2>
+    <div class="break" id="rBreak"></div>
     <p class="best" id="rBest"></p>
     <div class="stats" id="rStats"></div>
     <div class="btns" id="rBtns"></div>

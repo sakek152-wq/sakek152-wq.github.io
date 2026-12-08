@@ -69,7 +69,7 @@ function doGrab() {
 }
 
 /* ---------- 毎ステップ（60Hz） ---------- */
-let sendC = 0, sendW = 0, saveT = 0, chopT = 0;
+let sendC = 0, sendW = 0, saveT = 0, chopT = 0, warpSeen = 0;
 const loop = createLoop({
   hz: 60,
   step(dt) {
@@ -92,6 +92,7 @@ const loop = createLoop({
     }
     if ((saveT += dt) > 1) { saveT = 0; save(); }
     tutCheck();
+    if (mine.warped !== warpSeen) { warpSeen = mine.warped; if (warpSeen) { sound.throw(); R.burst(mine.x, mine.y); buzz(20); } }
     music(dt);
     timeFx();
     effects();
@@ -211,7 +212,8 @@ function hud(now) {
   const tm = $('#timer'); tm.style.setProperty('--p', world.tut ? 1 : (rm / (world.dur || DUR)).toFixed(3));
   tm.style.setProperty('--tc', rm <= 10 ? 'var(--bad)' : rm <= 30 ? 'var(--warn)' : 'var(--ok)');
   tm.classList.toggle('low', !world.tut && world.phase === 'play' && rm <= 10);
-  const sv = String(world.served); if ($('#served').textContent !== sv) $('#served').textContent = sv;
+  const sv = yen(world.money || 0); if ($('#served').textContent !== sv) $('#served').textContent = sv;
+  const sc = `${world.served}品`; if ($('#servedN').textContent !== sc) $('#servedN').textContent = sc;
   // 注文カード（中身が変わったときだけ作り直す）
   const key = world.orders.map(o => o.id).join(',');
   const box = $('#orders');
@@ -280,7 +282,7 @@ function effects() {
       case 'take': if (e.who === me) sound.take(); break;
       case 'put': case 'plate': case 'trash': if (e.who === me) sound.put(); break;
       case 'cut': sound.cut(); R.burst(e.x + 0.5, e.y + 0.4); break;
-      case 'serve': sound.serve(); buzz(30); R.float(e.x + 0.5, e.y + 0.3, '+1', '#ffd34d'); R.burst(e.x + 0.5, e.y + 0.4); flyDish(e.r, e.x + 0.5, e.y + 0.5); comboHit(); break;
+      case 'serve': sound.serve(); buzz(30); R.float(e.x + 0.5, e.y + 0.3, `+${yen(e.price || 0)}`, '#ffd34d'); R.burst(e.x + 0.5, e.y + 0.4); flyDish(e.r, e.x + 0.5, e.y + 0.5); comboHit(); break;
       case 'wrong': sound.wrong(); R.float(e.x + 0.5, e.y + 0.3, 'ちがう！', '#ff6262'); if (e.who === me) buzz([40, 40, 40]); break;
       case 'done': sound.done(); R.burst(at(e.i).x, at(e.i).y + 0.1, true); R.float(at(e.i).x, at(e.i).y, 'できた！', '#7dffb0'); break;
       case 'over': if (!world.tut) overStamp(); break;
@@ -289,6 +291,9 @@ function effects() {
       case 'out': sound.out(); R.float(e.x + 0.5, e.y + 0.3, '消えた', '#bfe6f7'); break;
       case 'rush': sound.rush(); buzz([60, 40, 60]); banner('ラッシュ！', 'blue', '注文が一気に来た'); break;
       case 'move': sound.move(); banner('キッチンが動く！', 'green'); break;
+      case 'dark': sound.move(); banner('停電！', '', 'コックのまわりしか見えない'); buzz([30, 30, 30]); break;
+      case 'light': sound.done(); break;
+      case 'warp': sound.throw(); R.burst(e.x + 0.5, e.y + 0.5); break;
       case 'expire': sound.expire(); showWhy(`${RECIPES[e.r].name}の注文が時間切れ…`); break;
       case 'hot': break;
       case 'throw': sound.throw(); break;
@@ -303,12 +308,15 @@ function effects() {
    タイトル（自分だけ）→ マップと難しさ（scr 'menu'）→ ゲーム（'play'）→ 結果（'result'）
    2人のときは、ホストの scr に合わせて画面が切りかわる。ゲストのボタンはホストへの「お願い」になる */
 // ベスト記録：マップ × 難しさ × 時間（90秒は前と同じ保存名）
-const bestKey = (id, d, du = 90) => `dtBest:${id}:${d}` + (du === 90 ? '' : `:${du}`);
-const getBest = (id, d, du = 90) => +ls.get(bestKey(id, d, du)) || (d === 'normal' && du === 90 ? +ls.get('dtBest:' + id) || 0 : 0);
+// ベスト記録：売上（円）。マップ × 難しさ × 時間ごと
+const yen = n => '¥' + Number(n).toLocaleString('ja-JP');
+const bestKey = (id, d, du = 90) => `dtBestY:${id}:${d}:${du}`;
+const getBest = (id, d, du = 90) => +ls.get(bestKey(id, d, du)) || 0;
 const DUR_NAME = { 90: '90秒', 120: '2分', 180: '3分' };
 let durSel = DURS.includes(+ls.get('dtDur')) ? +ls.get('dtDur') : 90;
-const STARS = { first: [3, 6, 9], split: [3, 5, 8], moving: [2, 5, 7] };
-const starLine = (id, du = 90) => (STARS[id] || [3, 6, 9]).map(v => Math.round(v * du / 90));
+// 星の基準（90秒での品数 × ¥500 を売上の目安に）
+const STARS = { first: [3, 6, 9], split: [3, 5, 8], moving: [2, 5, 7], belt: [3, 6, 9], dark: [2, 5, 7], warp: [2, 5, 8] };
+const starLine = (id, du = 90) => (STARS[id] || [3, 6, 9]).map(v => Math.round(v * du / 90) * 500);
 const starsOf = (id, n, du = 90) => starLine(id, du).filter(v => n >= v).length;
 let diffSel = DIFF[ls.get('dtDiff')] ? ls.get('dtDiff') : 'normal';
 const hideAll = () => ['#title', '#menu', '#result', '#howto', '#settings', '#bestSheet'].forEach(q => { $(q).hidden = true; });
@@ -325,7 +333,7 @@ function showMenu() {
   $('#tutCard').classList.toggle('done', !!ls.get('dtTutDone'));
   $('#maps').innerHTML = MAPS.map(m => {
     const b = getBest(m.id, diffSel, durSel), st = starsOf(m.id, b, durSel);
-    return `<button class="mp${isHost ? '' : ' wait'}" type="button" data-map="${m.id}"><span class="ic">${m.recipes.map(r => `<img src="${spriteURL('dish:' + r)}" alt="">`).join('')}</span><b>${esc(m.name)}</b><span>${esc(m.blurb)}</span><span class="mb">${b ? `<em>ベスト ${b}品</em><span class="stars-s">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>` : ''}</span></button>`;
+    return `<button class="mp${isHost ? '' : ' wait'}" type="button" data-map="${m.id}"><span class="ic">${m.recipes.map(r => `<img src="${spriteURL('dish:' + r)}" alt="">`).join('')}</span><b>${esc(m.name)}</b><span>${esc(m.blurb)}</span><span class="mb">${b ? `<em>ベスト ${yen(b)}</em><span class="stars-s">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>` : ''}</span></button>`;
   }).join('');
   $('#menuNote').textContent = session ? (isHost ? 'マップを選ぶと、2人とも始まります' : `選ぶと${names[1 - me] || '相手'}に伝わって始まります`) : '';
 }
@@ -354,22 +362,26 @@ function showResult(now) {
   if (!world || resultShown === world.gid) return;
   if (!now && world.phase === 'over' && !world.tut) { const g = world.gid; resultShown = g; setTimeout(() => { if (world && world.gid === g) { resultShown = -1; showResult(true); } }, 1700); sound.over(); return; }
   resultShown = world.gid;
-  const du = world.dur || 90, m = mapById(world.map), d = world.diff || 'normal', prev = getBest(m.id, d, du), nb = world.served > prev;
-  if (nb) ls.set(bestKey(m.id, d, du), world.served);
-  if (nb && world.served > 0) setTimeout(() => { confetti(); sound.fanfare(); buzz([40, 30, 40, 30, 120]); }, 950);
-  const st = starsOf(m.id, world.served, du);
+  const du = world.dur || 90, m = mapById(world.map), d = world.diff || 'normal', prev = getBest(m.id, d, du), money = world.money || 0, nb = money > prev;
+  if (nb) ls.set(bestKey(m.id, d, du), money);
+  if (nb && money > 0) setTimeout(() => { confetti(); sound.fanfare(); buzz([40, 30, 40, 30, 120]); }, 950);
+  const st = starsOf(m.id, money, du);
   hideAll(); $('#result').hidden = false;
   $('#rMap').textContent = `${m.name}・${DIFF[d].name}・${DUR_NAME[du] || du + '秒'}`;
   $('#rStars').querySelectorAll('i').forEach((el, k) => { el.className = ''; if (k < st) setTimeout(() => { el.className = 'on'; sound.tick(true); }, 300 + k * 260); });
   // 数字のカウントアップ
-  const el = $('#rServed'), n = world.served, t0 = performance.now();
-  (function up(t) { const a = Math.min(1, (t - t0) / 900); el.textContent = Math.round(n * (1 - Math.pow(1 - a, 3))); if (a < 1) requestAnimationFrame(up); })(t0);
+  // 合計金額のカウントアップ（チャリン音つき）
+  const el = $('#rServed'), n = money, t0 = performance.now(); let lastK = -1;
+  (function up(t) { const a = Math.min(1, (t - t0) / 1200), v = Math.round(n * (1 - Math.pow(1 - a, 3)) / 10) * 10; el.textContent = yen(a >= 1 ? n : v); const k = Math.floor(a * 8); if (k !== lastK && a < 1 && n) { lastK = k; sound.tick(false); } if (a < 1) requestAnimationFrame(up); })(t0);
   const rb = $('#rBest'); rb.className = 'best' + (nb ? ' new' : '');
-  rb.textContent = nb ? (prev ? `ハイスコア更新！（前は${prev}品）` : 'はじめての記録！') : `ベスト ${prev}品`;
-  const next = starLine(m.id, du).find(v => v > world.served);
+  rb.textContent = nb ? (prev ? `ハイスコア更新！（前は${yen(prev)}）` : 'はじめての記録！') : `ベスト ${yen(prev)}`;
+  const next = starLine(m.id, du).find(v => v > money);
   const mc = comboGid === world.gid ? maxCombo : 0;
-  $('#rStats').innerHTML = `<div><b>${world.served}</b>提供</div><div><b>${mc >= 2 ? mc : '—'}</b>最大コンボ</div><div><b>${world.failed}</b>時間切れ</div>`
-    + (next ? `<p class="note" style="grid-column:1/4">あと${next - world.served}品で ★${starLine(m.id, du).indexOf(next) + 1}</p>` : '');
+  // 料理ごとの内訳
+  const byR = {}; (world.sold || []).forEach(r => { byR[r] = (byR[r] || 0) + 1; });
+  $('#rBreak').innerHTML = Object.keys(byR).length ? Object.entries(byR).map(([r, c]) => `<div><img src="${spriteURL('dish:' + r)}" alt=""><span>${esc(RECIPES[r].name)}</span><span>${yen(RECIPES[r].price)} × ${c}</span><b>${yen(RECIPES[r].price * c)}</b></div>`).join('') : '';
+  $('#rStats').innerHTML = `<div><b>${world.served}</b>提供した品数</div><div><b>${mc >= 2 ? mc : '—'}</b>最大コンボ</div><div><b>${world.failed}</b>時間切れ</div>`
+    + (next ? `<p class="note" style="grid-column:1/4">あと${yen(next - money)}で ★${starLine(m.id, du).indexOf(next) + 1}</p>` : '');
   $('#rBtns').innerHTML = `<button class="go" data-a="again" type="button">もう一度</button><div class="two"><button class="ghost" data-a="menu" type="button">マップを選ぶ</button><button class="ghost" data-a="quit" type="button">やめる</button></div>`
     + (session && !isHost ? `<p class="note">ボタンを押すと${esc(names[1 - me] || '相手')}に伝わります</p>` : '');
 }
@@ -413,7 +425,7 @@ function tutCheck() {
 
 /* ---------- あそびかた ---------- */
 const HOW = [
-  ['注文どおりに作って出す', '上の注文カードを見て、材料を用意。皿にのせて、緑の提供口で「出す」。90秒で何品出せるか！', `<img src="${spriteURL('dish:salad')}"><span class="ar">＝</span><img src="${spriteURL('lettuce:cut')}"><img src="${spriteURL('tomato:cut')}"><span class="ar">＋</span><img src="${spriteURL('plate')}">`],
+  ['注文どおりに作って出す', '上の注文カードを見て、材料を用意。皿にのせて、緑の提供口で「出す」。料理ごとに値段がある（サラダ¥400・スープ¥600・バーガー¥800）。時間内の売上を競おう！', `<img src="${spriteURL('dish:salad')}"><span class="ar">＝</span><img src="${spriteURL('lettuce:cut')}"><img src="${spriteURL('tomato:cut')}"><span class="ar">＋</span><img src="${spriteURL('plate')}">`],
   ['動かし方', '左のスティックで歩く。右の大きいボタンで、取る・置く・のせる・出す。青いボタンを押しっぱなしで切る。食材を持っているときの青いボタンは「投げる」。', `<span class="bt b">切る</span><span class="bt">取る</span>`],
   ['切る・焼く・煮る', '箱から取った食材は、まな板で切る。肉はフライパンで焼く。トマトは3つなべに入れて煮る。', `<img src="${spriteURL('meat:raw')}"><span class="ar">→</span><img src="${spriteURL('meat:cut')}"><span class="ar">→</span><img src="${spriteURL('meat:cooked')}">`],
   ['焦げると火事！', '焼けたら早めに皿へ。放っておくと焦げて火が出て、燃え広がる。消火器を持って「消火」を長押し。', `<img src="${spriteURL('burnt')}"><span class="ar">→</span><img src="${spriteURL('ext')}">`],
@@ -448,7 +460,7 @@ $('#sClose').onclick = () => { $('#settings').hidden = true; };
 
 /* ---------- ベスト記録 ---------- */
 $('#tBest').onclick = () => {
-  $('#bestTable').innerHTML = `<p class="note">時間：${DUR_NAME[durSel]}（マップ選びの画面で変えられる）</p><table class="bt3"><tr><th></th>${Object.values(DIFF).map(d => `<th>${d.name}</th>`).join('')}</tr>${MAPS.map(m => `<tr><td>${esc(m.name)}</td>${Object.keys(DIFF).map(d => { const b = getBest(m.id, d, durSel); return `<td>${b ? `${b}品<br><span style="color:#e0a400">${'★'.repeat(starsOf(m.id, b, durSel))}</span>` : '—'}</td>`; }).join('')}</tr>`).join('')}</table>`;
+  $('#bestTable').innerHTML = `<p class="note">時間：${DUR_NAME[durSel]}（マップ選びの画面で変えられる）</p><table class="bt3"><tr><th></th>${Object.values(DIFF).map(d => `<th>${d.name}</th>`).join('')}</tr>${MAPS.map(m => `<tr><td>${esc(m.name)}</td>${Object.keys(DIFF).map(d => { const b = getBest(m.id, d, durSel); return `<td>${b ? `${yen(b)}<br><span style="color:#e0a400">${'★'.repeat(starsOf(m.id, b, durSel))}</span>` : '—'}</td>`; }).join('')}</tr>`).join('')}</table>`;
   $('#bestSheet').hidden = false;
 };
 $('#bClose').onclick = () => { $('#bestSheet').hidden = true; };

@@ -231,3 +231,14 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 @keyframes bigc{0%{scale:1.6;opacity:0}15%{scale:1;opacity:1}100%{scale:.85;opacity:.15}}
 @keyframes stampin{0%{scale:3;opacity:0}100%{scale:1;opacity:1}}
 #durSeg button{place-items:center;align-content:center;min-height:42px;font-size:16px}
+
+/* 売上 */
+.score .sv{display:grid;line-height:1}
+.score .sv b{font-size:20px}
+.score .sv small{margin:2px 0 0;font-size:10px}
+.tot{margin:0 0 -6px;text-align:center;font-weight:800;color:var(--mute)}
+.big-num{font-size:56px}
+.break{display:grid;gap:4px}
+.break div{display:grid;grid-template-columns:28px 1fr auto auto;gap:8px;align-items:center;background:#fbf1e2;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:800;color:var(--mute)}
+.break img{width:28px}
+.break b{color:var(--ink);font-size:14px}

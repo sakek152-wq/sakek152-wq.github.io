@@ -9,6 +9,8 @@ import { sprite, itemKey } from './sprites.js';
 export const COLORS = ['#ff6b3d', '#2f9bff'];
 const DARK = ['#c8461f', '#1b6fc0'];
 const CRATE = { L: 'lettuce:raw', T: 'tomato:raw', M: 'meat:raw', B: 'bun:raw' };
+const FLOOR = new Set(['.', '~', 'a', 'b']);
+const BELT = { '>': 0, 'v': Math.PI / 2, '<': Math.PI, '^': -Math.PI / 2 };
 
 export function createRenderer(canvas) {
   const g = canvas.getContext('2d');
@@ -16,6 +18,7 @@ export function createRenderer(canvas) {
   let bg = null, bgKey = '';
   const floats = [], bursts = [];
   const walk = [{ d: 0, x: 0, y: 0 }, { d: 0, x: 0, y: 0 }];
+  let darkA = 0, dk = null;
 
   /* 世界の座標 → 画面の座標（px） */
   const toS = (wx, wy) => rot ? { x: ox + (L.h - wy) * ts, y: oy + wx * ts } : { x: ox + wx * ts, y: oy + wy * ts };
@@ -57,11 +60,11 @@ export function createRenderer(canvas) {
       b.strokeStyle = '#e0cba9'; b.lineWidth = 1; b.strokeRect(p.x + 0.5, p.y + 0.5, t - 1, t - 1);
     }
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
-      const tt = tileAt(world, x, y); if (tt === '.' || tt === '~' || tt === 'x') continue;
+      const tt = tileAt(world, x, y); if (FLOOR.has(tt) || tt === 'x') continue;
       const p = tileS(x, y); b.fillStyle = 'rgba(80,45,20,.18)'; rr(b, p.x + 3, p.y + 6, t, t, 6); b.fill();
     }
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
-      const tt = tileAt(world, x, y); if (tt === '.' || tt === '~') continue;
+      const tt = tileAt(world, x, y); if (FLOOR.has(tt)) continue;
       const p = tileS(x, y);
       if (tt === 'x') { const gr = b.createLinearGradient(0, p.y, 0, p.y + t); gr.addColorStop(0, '#6a4846'); gr.addColorStop(1, '#3f2a2a'); b.fillStyle = gr; b.fillRect(p.x, p.y, t, t); b.fillStyle = '#ffffff14'; b.fillRect(p.x, p.y, t, 3); continue; }
       counter(b, p.x, p.y, t, tt);
@@ -92,6 +95,7 @@ export function createRenderer(canvas) {
       b.strokeStyle = '#2a2c31'; b.lineWidth = 3; b.beginPath(); b.arc(cx, cy, t * 0.3, 0, Math.PI * 2); b.stroke();
       b.fillStyle = '#ffffff22'; b.fillRect(x + 4, y + 4, t - 8, 2);
     }
+    if (BELT[tt] != null) { rr(b, x + 2, y + 3, t - 4, top - 4, 5); b.fillStyle = '#3c3f46'; b.fill(); b.fillStyle = '#ffffff18'; b.fillRect(x + 4, y + 5, t - 8, 2); }
     if (tt === 'D') { for (let k = 0; k < 3; k++) { const im = sprite('plate', s * 0.7, dpr); b.drawImage(im, cx - s * 0.35, cy - s * 0.35 + 4 - k * 3.5, s * 0.7, s * 0.7); } }
     if (tt === 'W') {
       rr(b, x + 3, y + 3, t - 6, top - 4, 7); const wg = b.createLinearGradient(0, y, 0, y + top); wg.addColorStop(0, '#6fe7a6'); wg.addColorStop(1, '#27b569'); b.fillStyle = wg; b.fill();
@@ -187,6 +191,23 @@ export function createRenderer(canvas) {
     g.drawImage(bg, 0, 0);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const t = ts;
+    // ベルトの矢印（流れて見えるように動かす）・ワープの床（くるくる回る）
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
+      const tt = tileAt(world, x, y), p = tileS(x, y);
+      if (BELT[tt] != null) {
+        const ang = BELT[tt] + (rot ? Math.PI / 2 : 0), off = (now / 900 % 1) * t * 0.5;
+        g.save(); g.beginPath(); g.rect(p.x + 3, p.y + 4, t - 6, t * 0.8 - 6); g.clip(); g.translate(p.x + t / 2, p.y + t * 0.4); g.rotate(ang);
+        g.strokeStyle = '#f3c21b'; g.lineWidth = 3; for (let k = -2; k <= 2; k++) { const xx = k * t * 0.5 + off - t * 0.25; g.beginPath(); g.moveTo(xx - 5, -7); g.lineTo(xx + 2, 0); g.lineTo(xx - 5, 7); g.stroke(); }
+        g.restore();
+      }
+      if (tt === 'a' || tt === 'b') {
+        const cx = p.x + t / 2, cy = p.y + t / 2, col = tt === 'a' ? [155, 107, 255] : [47, 200, 230];
+        const gr = g.createRadialGradient(cx, cy, 2, cx, cy, t * 0.48); gr.addColorStop(0, `rgba(${col},0.9)`); gr.addColorStop(1, `rgba(${col},0.05)`);
+        g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, t * 0.46, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#fff'; g.lineWidth = 2.5; for (let k = 0; k < 3; k++) { const a0 = now / 400 + k * 2.1; g.beginPath(); g.arc(cx, cy, t * (0.18 + k * 0.09), a0, a0 + 1.6); g.stroke(); }
+        g.fillStyle = '#fff'; g.font = `800 ${Math.round(t * 0.22)}px "M PLUS Rounded 1c",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ワープ', cx, p.y + t * 0.9);
+      }
+    }
     if (hints && hints.length) {
       const a = 0.5 + 0.5 * Math.sin(now / 180);
       hints.forEach(h => { const p = tileS(h.x, h.y); g.save(); g.shadowColor = '#ffd34d'; g.shadowBlur = 14 + a * 10; g.strokeStyle = `rgba(255,211,77,${0.6 + a * 0.4})`; g.lineWidth = 3.5; rr(g, p.x + 2, p.y + 2, t - 4, t - 4, 8); g.stroke(); g.restore(); });
@@ -225,6 +246,17 @@ export function createRenderer(canvas) {
       const p = tileS(i % L.w, Math.floor(i / L.w));
       g.fillStyle = `rgba(255,${100 + 40 * Math.sin(now / 90 + i)},0,.28)`; rr(g, p.x - 3, p.y - 3, t + 6, t + 6, 10); g.fill();
       flame(p.x + t / 2, p.y + t * 0.42, t * 0.95 * (0.6 + 0.4 * c.fire), now, i);
+    }
+    darkA += ((world.darkOn ? 1 : 0) - darkA) * 0.08;
+    if (darkA > 0.02) {
+      if (!dk || dk.width !== canvas.width || dk.height !== canvas.height) { dk = document.createElement('canvas'); dk.width = canvas.width; dk.height = canvas.height; }
+      const m = dk.getContext('2d'); m.setTransform(1, 0, 0, 1, 0, 0); m.globalCompositeOperation = 'source-over'; m.clearRect(0, 0, dk.width, dk.height);
+      m.fillStyle = `rgba(12,8,24,${0.88 * darkA})`; m.fillRect(0, 0, dk.width, dk.height);
+      m.setTransform(dpr, 0, 0, dpr, 0, 0); m.globalCompositeOperation = 'destination-out';
+      const hole = (x, y, r) => { const gr = m.createRadialGradient(x, y, r * 0.25, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); m.fillStyle = gr; m.beginPath(); m.arc(x, y, r, 0, Math.PI * 2); m.fill(); };
+      chefs.forEach(c => { if (c) { const p = toS(c.x, c.y); hole(p.x, p.y, t * (2 + Math.sin(now / 300) * 0.05)); } });
+      world.cells.forEach((c, i) => { if (!c) return; const p = tileS(i % L.w, Math.floor(i / L.w)); if (c.fire) hole(p.x + t / 2, p.y + t / 2, t * 1.3); else if ((c.t === 'S' || c.t === 'P') && c.item && c.item.c && c.item.c.length) hole(p.x + t / 2, p.y + t / 2, t * 0.75); });
+      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(dk, 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     for (let k = bursts.length - 1; k >= 0; k--) {
       const b = bursts[k], a = (now - b.t0) / 600; if (a >= 1) { bursts.splice(k, 1); continue; }
