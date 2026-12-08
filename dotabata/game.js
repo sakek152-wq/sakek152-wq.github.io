@@ -85,11 +85,70 @@ const loop = createLoop({
     if ((saveT += dt) > 1) { saveT = 0; save(); }
     tutCheck();
     music(dt);
+    timeFx();
     effects();
   },
   render(alpha, el) { draw(); },
 });
 const r2 = v => Math.round(v * 100) / 100;
+
+/* ---------- 演出（表示と音だけ。ルールは変えない） ---------- */
+// 提供した皿が、提供口から上の「品数」へ飛んでいく
+function flyDish(r, wx, wy) {
+  const cv = canvas.getBoundingClientRect(), p = R.toScreen(wx, wy), to = $('#scoreBox').getBoundingClientRect();
+  const im = document.createElement('img'); im.className = 'flydish'; im.src = spriteURL('dish:' + r); document.body.appendChild(im);
+  const x0 = cv.left + p.x - 28, y0 = cv.top + p.y - 28, x1 = to.left + 8, y1 = to.top - 6;
+  const a = im.animate([{ transform: `translate(${x0}px,${y0}px) scale(.6)` }, { transform: `translate(${(x0 + x1) / 2}px,${Math.min(y0, y1) - 60}px) scale(1.3)`, offset: 0.45 }, { transform: `translate(${x1}px,${y1}px) scale(.7)` }], { duration: 650, easing: 'cubic-bezier(.3,.6,.4,1)' });
+  a.onfinish = () => { im.remove(); const sb = $('#scoreBox'); sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop'); };
+}
+// コンボ：15秒以内に続けて出すと増える（表示と音だけ）
+const COMBO_GAP = 15;
+let combo = 0, maxCombo = 0, lastServeT = -99, comboGid = null;
+function comboHit() {
+  if (comboGid !== world.gid) { comboGid = world.gid; combo = 0; maxCombo = 0; lastServeT = -99; }
+  combo = world.t - lastServeT <= COMBO_GAP ? combo + 1 : 1; lastServeT = world.t; maxCombo = Math.max(maxCombo, combo);
+  const el = $('#combo');
+  if (combo >= 2) {
+    el.hidden = false; el.textContent = `${combo}コンボ！`; el.classList.remove('pop', 'fade'); void el.offsetWidth; el.classList.add('pop');
+    setTimeout(() => sound.combo(combo), 220);
+    R.float(world.L.w / 2, world.L.h / 2, `${combo}コンボ！`, '#ff8a45');
+  }
+}
+function comboTick() {
+  const el = $('#combo'); if (el.hidden || !world) return;
+  const left = COMBO_GAP - (world.t - lastServeT);
+  if (left < 4) el.classList.add('fade');
+  if (left <= 0 || world.phase !== 'play') { el.hidden = true; combo = 0; }
+}
+// 残り30秒：ふちが赤く光る「ラストスパート」／残り10秒：大きな秒読み
+let lastSec = -1, spurtGid = null;
+function timeFx() {
+  if (!world || scr !== 'play' || world.tut || world.phase !== 'play') { $('#edge').className = 'edge'; $('#bigcount').hidden = true; return; }
+  const rm = remain(world);
+  $('#edge').className = 'edge' + (rm <= 30 ? ' on' : '') + (rm <= 10 ? ' fast' : '');
+  if (rm <= 30 && spurtGid !== world.gid) { spurtGid = world.gid; banner('ラストスパート！', '', 'のこり30秒'); sound.rush(); }
+  const sec = Math.ceil(rm), bc = $('#bigcount');
+  if (rm <= 10 && rm > 0) {
+    if (sec !== lastSec) { lastSec = sec; bc.hidden = false; bc.textContent = sec; bc.classList.remove('tick'); void bc.offsetWidth; bc.classList.add('tick'); sound.tick(sec <= 3); if (sec <= 3) buzz(25); }
+  } else { bc.hidden = true; lastSec = -1; }
+  comboTick();
+}
+// 終わり：「そこまで！」
+function overStamp() { const st = $('#stamp'); st.hidden = false; $('#bigcount').hidden = true; $('#edge').className = 'edge'; buzz([60, 40, 120]); setTimeout(() => { st.hidden = true; }, 1700); }
+// ハイスコア：紙吹雪
+function confetti() {
+  const cv = $('#confetti'), g = cv.getContext('2d'), d = Math.min(2, devicePixelRatio || 1);
+  cv.width = innerWidth * d; cv.height = innerHeight * d; g.scale(d, d);
+  const cols = ['#ff4d6d', '#ffd34d', '#2fbf6b', '#2f9bff', '#ff8a45', '#9b6bff'];
+  const ps = Array.from({ length: 140 }, () => ({ x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * 0.5, vx: (Math.random() - 0.5) * 120, vy: 120 + Math.random() * 200, r: Math.random() * 6, vr: (Math.random() - 0.5) * 10, w: 6 + Math.random() * 6, h: 10 + Math.random() * 8, c: cols[Math.floor(Math.random() * cols.length)] }));
+  let t0 = performance.now(), last = t0;
+  (function f(t) {
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    ps.forEach(p => { p.vy += 120 * dt; p.x += (p.vx + Math.sin(t / 300 + p.r) * 40) * dt; p.y += p.vy * dt; p.r += p.vr * dt; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(t / 200 + p.r))); g.restore(); });
+    if (t - t0 < 4200 && !$('#result').hidden) requestAnimationFrame(f); else g.clearRect(0, 0, innerWidth, innerHeight);
+  })(t0);
+}
 
 /* ---------- BGM・焼く音 ---------- */
 let musT = 0;
@@ -213,9 +272,10 @@ function effects() {
       case 'take': if (e.who === me) sound.take(); break;
       case 'put': case 'plate': case 'trash': if (e.who === me) sound.put(); break;
       case 'cut': sound.cut(); R.burst(e.x + 0.5, e.y + 0.4); break;
-      case 'serve': sound.serve(); buzz(30); R.float(e.x + 0.5, e.y + 0.3, '+1', '#ffd34d'); R.burst(e.x + 0.5, e.y + 0.4); const sb = $('#scoreBox'); sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop'); break;
+      case 'serve': sound.serve(); buzz(30); R.float(e.x + 0.5, e.y + 0.3, '+1', '#ffd34d'); R.burst(e.x + 0.5, e.y + 0.4); flyDish(e.r, e.x + 0.5, e.y + 0.5); comboHit(); break;
       case 'wrong': sound.wrong(); R.float(e.x + 0.5, e.y + 0.3, 'ちがう！', '#ff6262'); if (e.who === me) buzz([40, 40, 40]); break;
-      case 'done': sound.done(); R.burst(at(e.i).x, at(e.i).y + 0.1); R.float(at(e.i).x, at(e.i).y, 'できた！', '#7dffb0'); break;
+      case 'done': sound.done(); R.burst(at(e.i).x, at(e.i).y + 0.1, true); R.float(at(e.i).x, at(e.i).y, 'できた！', '#7dffb0'); break;
+      case 'over': if (!world.tut) overStamp(); break;
       case 'burnt': sound.burnt(); R.float(at(e.i).x, at(e.i).y, '焦げた！', '#ff9b4a'); break;
       case 'fire': sound.fire(); buzz([80, 60, 80]); banner('火事だ！', '', '消火器を持って「消火」を長押し'); break;
       case 'out': sound.out(); R.float(e.x + 0.5, e.y + 0.3, '消えた', '#bfe6f7'); break;
@@ -272,22 +332,25 @@ function toResult() {
   if (isHost) sendWorld(true);
   showResult();
 }
-function showResult() {
-  if (!world || resultShown === world.gid) return; resultShown = world.gid;
-  sound.over();
+function showResult(now) {
+  if (!world || resultShown === world.gid) return;
+  if (!now && world.phase === 'over' && !world.tut) { const g = world.gid; resultShown = g; setTimeout(() => { if (world && world.gid === g) { resultShown = -1; showResult(true); } }, 1700); sound.over(); return; }
+  resultShown = world.gid;
   const m = mapById(world.map), d = world.diff || 'normal', prev = getBest(m.id, d), nb = world.served > prev;
   if (nb) ls.set(bestKey(m.id, d), world.served);
+  if (nb && world.served > 0) setTimeout(() => { confetti(); sound.fanfare(); buzz([40, 30, 40, 30, 120]); }, 950);
   const st = starsOf(m.id, world.served);
   hideAll(); $('#result').hidden = false;
   $('#rMap').textContent = `${m.name}・${DIFF[d].name}`;
-  $('#rStars').querySelectorAll('i').forEach((el, k) => { el.className = ''; if (k < st) setTimeout(() => el.className = 'on', 300 + k * 260); });
+  $('#rStars').querySelectorAll('i').forEach((el, k) => { el.className = ''; if (k < st) setTimeout(() => { el.className = 'on'; sound.tick(true); }, 300 + k * 260); });
   // 数字のカウントアップ
   const el = $('#rServed'), n = world.served, t0 = performance.now();
   (function up(t) { const a = Math.min(1, (t - t0) / 900); el.textContent = Math.round(n * (1 - Math.pow(1 - a, 3))); if (a < 1) requestAnimationFrame(up); })(t0);
   const rb = $('#rBest'); rb.className = 'best' + (nb ? ' new' : '');
   rb.textContent = nb ? (prev ? `ハイスコア更新！（前は${prev}品）` : 'はじめての記録！') : `ベスト ${prev}品`;
   const next = (STARS[m.id] || [3, 6, 9]).find(v => v > world.served);
-  $('#rStats').innerHTML = `<div><b>${world.served}</b>提供</div><div><b>${world.failed}</b>時間切れ</div><div><b>${world.wrong}</b>ちがう料理</div>`
+  const mc = comboGid === world.gid ? maxCombo : 0;
+  $('#rStats').innerHTML = `<div><b>${world.served}</b>提供</div><div><b>${mc >= 2 ? mc : '—'}</b>最大コンボ</div><div><b>${world.failed}</b>時間切れ</div>`
     + (next ? `<p class="note" style="grid-column:1/4">あと${next - world.served}品で ★${(STARS[m.id] || []).indexOf(next) + 1}</p>` : '');
   $('#rBtns').innerHTML = `<button class="go" data-a="again" type="button">もう一度</button><div class="two"><button class="ghost" data-a="menu" type="button">マップを選ぶ</button><button class="ghost" data-a="quit" type="button">やめる</button></div>`
     + (session && !isHost ? `<p class="note">ボタンを押すと${esc(names[1 - me] || '相手')}に伝わります</p>` : '');
@@ -409,7 +472,7 @@ function onMsg(m) {
       break;
     case 'hello':
       // 再読み込み・アプリが落ちた：ホストが世界をなくしていたら、相手の分を引き継ぐ
-      if (isHost && !hasGame() && m.w && m.scr !== 'menu') { world = unpack(m.w); scr = m.scr; if (scr === 'play') { hideAll(); newGameLocal(); } else if (scr === 'result') showResult(); }
+      if (isHost && !hasGame() && m.w && m.scr !== 'menu') { world = unpack(m.w); scr = m.scr; if (scr === 'play') { hideAll(); newGameLocal(); } else if (scr === 'result') showResult(true); }
       if (isHost) sendWorld(true);
       break;
     case 'bye': partnerLeft(); break;
@@ -461,7 +524,7 @@ if (/^[A-HJ-NP-Z]{4}$/.test(HUB)) {
       });
       // 落ちる前の続きがあれば
       const sv = loadSaved();
-      if (sv && sv.w && isHost) { world = unpack(sv.w); scr = sv.scr; newGameLocal(); if (sv.pos) { mine.x = sv.pos.x; mine.y = sv.pos.y; } if (scr === 'result') showResult(); else hideAll(); }
+      if (sv && sv.w && isHost) { world = unpack(sv.w); scr = sv.scr; newGameLocal(); if (sv.pos) { mine.x = sv.pos.x; mine.y = sv.pos.y; } if (scr === 'result') showResult(true); else hideAll(); }
       else { scr = 'menu'; showTitle(); }
       if (isHost) session.sendSure({ k: 'start' });
       session.sendSure({ k: 'hello', scr, w: world ? pack(world) : null });

@@ -105,6 +105,7 @@ export function createRenderer(canvas) {
     }
   }
 
+  function star(x, y, r, col) { g.fillStyle = col; g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr2 = k % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); } g.closePath(); g.fill(); }
   function flame(cx, cy, s, now, k) {
     const f = (a, b2) => 1 + 0.12 * Math.sin(now / a + k * b2);
     const layer = (w, h, c1, c2, off) => {
@@ -220,6 +221,8 @@ export function createRenderer(canvas) {
     for (let k = bursts.length - 1; k >= 0; k--) {
       const b = bursts[k], a = (now - b.t0) / 600; if (a >= 1) { bursts.splice(k, 1); continue; }
       const p = toS(b.x, b.y);
+      if (b.big) { g.strokeStyle = `rgba(125,255,176,${1 - a})`; g.lineWidth = 4 * (1 - a) + 1; g.beginPath(); g.arc(p.x, p.y, t * (0.3 + a * 0.9), 0, Math.PI * 2); g.stroke();
+        for (let q = 0; q < 5; q++) { const ang = q / 5 * Math.PI * 2 + a * 2, rr2 = t * (0.4 + a * 0.7); star(p.x + Math.cos(ang) * rr2, p.y + Math.sin(ang) * rr2, 6 * (1 - a) + 2, `rgba(255,224,102,${1 - a})`); } }
       for (let q = 0; q < 8; q++) { const ang = q / 8 * Math.PI * 2, rr2 = t * (0.25 + a * 0.6); g.fillStyle = `rgba(255,${q % 2 ? 230 : 255},${q % 2 ? 80 : 255},${1 - a})`; g.beginPath(); g.arc(p.x + Math.cos(ang) * rr2, p.y + Math.sin(ang) * rr2, 3.5 * (1 - a) + 1, 0, Math.PI * 2); g.fill(); }
     }
     for (let k = floats.length - 1; k >= 0; k--) {
@@ -236,7 +239,7 @@ export function createRenderer(canvas) {
   return {
     fit, draw,
     float(x, y, text, col = '#fff') { floats.push({ x, y, text, col, t0: performance.now() }); },
-    burst(x, y) { bursts.push({ x, y, t0: performance.now() }); },
+    burst(x, y, big) { bursts.push({ x, y, big, t0: performance.now() }); },
     get tile() { return ts; },
     get rot() { return rot; },
     stickToWorld(sx, sy) { return rot ? { x: sy, y: -sx } : { x: sx, y: sy }; },

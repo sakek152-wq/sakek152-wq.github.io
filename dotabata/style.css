@@ -210,3 +210,23 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 @keyframes logo{50%{rotate:-1deg;scale:1.03}}
 @keyframes hop{50%{translate:0 -14px}}
 @keyframes starin{from{scale:0;rotate:-90deg}}
+
+/* ---------- 演出 ---------- */
+.combo{font:400 16px/1 "Dela Gothic One",sans-serif;color:#fff;background:linear-gradient(#ff8a45,#ff4d6d);padding:8px 12px;border-radius:12px;rotate:-6deg;box-shadow:0 4px 0 #a2273f;white-space:nowrap}
+.combo[hidden]{display:none}
+.combo.pop{animation:combo .5s cubic-bezier(.3,1.8,.5,1)}
+.combo.fade{opacity:.35;transition:opacity .6s}
+.edge{position:absolute;inset:-4px;pointer-events:none;border-radius:16px;opacity:0;transition:opacity .4s;box-shadow:inset 0 0 0 4px #ff4d4d,inset 0 0 40px 10px #ff4d4d88;z-index:2}
+.edge.on{opacity:1;animation:edge 1s ease-in-out infinite}
+.edge.fast{animation-duration:.5s}
+.bigcount{position:absolute;inset:0;display:grid;place-items:center;font:400 min(46vw,220px)/1 "Dela Gothic One",sans-serif;color:#ff4d4d55;-webkit-text-stroke:4px #ffffffaa;pointer-events:none;z-index:2}
+.bigcount[hidden]{display:none}
+.bigcount.tick{animation:bigc .9s ease-out}
+.stamp{position:absolute;left:50%;top:40%;translate:-50% -50%;font:400 clamp(44px,13vw,72px)/1 "Dela Gothic One",sans-serif;color:#fff;background:linear-gradient(#ff6b5a,#e5484d);padding:16px 28px;border-radius:22px;box-shadow:0 8px 0 #a3262f,0 20px 40px #0006;rotate:-6deg;white-space:nowrap;z-index:4;animation:stampin .55s cubic-bezier(.3,1.7,.5,1) both;pointer-events:none}
+.stamp[hidden]{display:none}
+.flydish{position:fixed;width:56px;height:56px;z-index:8;pointer-events:none;filter:drop-shadow(0 6px 6px #0005)}
+.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:11}
+@keyframes combo{0%{scale:2;opacity:0}60%{scale:.9}100%{scale:1}}
+@keyframes edge{50%{box-shadow:inset 0 0 0 6px #ff4d4d,inset 0 0 70px 18px #ff4d4daa}}
+@keyframes bigc{0%{scale:1.6;opacity:0}15%{scale:1;opacity:1}100%{scale:.85;opacity:.15}}
+@keyframes stampin{0%{scale:3;opacity:0}100%{scale:1;opacity:1}}

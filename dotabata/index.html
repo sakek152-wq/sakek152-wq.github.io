@@ -20,13 +20,14 @@
   <div class="row">
     <div class="timer" id="timer"><b id="time">1:30</b></div>
     <div class="score" id="scoreBox"><img id="scoreIc" alt=""><b id="served">0</b><small>品</small></div>
+    <div class="combo" id="combo" hidden></div>
     <span class="sp"></span>
     <span id="pzSlot"></span>
   </div>
   <div class="orders" id="orders"></div>
   <div class="guide" id="guide"><span class="gi">👉</span><span id="guideTx">注文を見て、材料を取りに行こう</span></div>
 </header>
-<div id="stage"><canvas id="cv" aria-label="キッチン"></canvas><div class="banner" id="banner" hidden></div><div class="count" id="count" hidden></div><div class="why" id="why" hidden></div></div>
+<div id="stage"><canvas id="cv" aria-label="キッチン"></canvas><div class="banner" id="banner" hidden></div><div class="count" id="count" hidden></div><div class="why" id="why" hidden></div><div class="edge" id="edge"></div><div class="bigcount" id="bigcount" hidden></div><div class="stamp" id="stamp" hidden>そこまで！</div></div>
 <div id="ctrl">
   <div id="stick" aria-label="移動スティック"><div class="base" id="base"><div class="knob" id="knob"></div></div><span class="hint">ここをなぞって移動</span></div>
   <div id="btns">
@@ -80,6 +81,7 @@
 </section>
 
 <section class="sheet result" id="result" hidden>
+  <canvas class="confetti" id="confetti"></canvas>
   <div class="card res">
     <div class="stars" id="rStars"><i></i><i></i><i></i></div>
     <p class="mapname" id="rMap"></p>
