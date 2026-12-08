@@ -104,11 +104,14 @@ button.hc{cursor:pointer}
 .op.out{opacity:.45}
 .op.out.just{animation:shake .6s}
 @keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}}
-.hb{display:flex;position:absolute;right:10px;bottom:6px;align-items:flex-end}
-.hb i{width:24px;height:34px;border-radius:5px;background:repeating-linear-gradient(45deg,var(--acc2) 0 4px,#c33a66 4px 8px);box-shadow:0 2px 4px #0006,inset 0 0 0 2px #fff5;display:grid;place-items:center;font-style:normal;font-size:12px}
+.hb{display:flex;position:absolute;right:10px;top:50%;translate:0 -50%;align-items:center;flex-direction:column;gap:2px}
+.hb .hbc{display:flex;align-items:flex-end;min-height:56px}
+.hb small{font-size:10px;font-weight:800;color:var(--mute);line-height:1}
+.hb i{width:40px;height:56px;font-size:18px;border-radius:5px;background:repeating-linear-gradient(45deg,var(--acc2) 0 4px,#c33a66 4px 8px);box-shadow:0 2px 4px #0006,inset 0 0 0 2px #fff5;display:grid;place-items:center;font-style:normal;font-size:12px}
 .hb i::after{content:"💌"}
 .hb i:nth-child(1):not(:last-child){transform:rotate(-8deg) translateX(4px)}.hb i:nth-child(2){transform:rotate(8deg) translateX(-4px)}
-.op{padding-right:64px!important}
+.op{padding-right:78px!important;min-height:84px}
+.hb i:nth-child(1):not(:last-child){transform:rotate(-10deg) translateX(9px)}.hb i:nth-child(2){transform:rotate(10deg) translateX(-9px)}
 </style>
   <section class="opps" id="opps" aria-label="ほかのプレイヤー"></section>
 
@@ -178,6 +181,30 @@ button.hc{cursor:pointer}
 <div class="fx" id="fx" hidden></div>
 
 <style>
+#anim{position:fixed;inset:0;z-index:14;pointer-events:none}
+#anim .fc{position:fixed;container-type:inline-size;perspective:600px;filter:drop-shadow(0 8px 10px #0008)}
+#anim .fi{position:relative;transform-style:preserve-3d;transition:transform .4s cubic-bezier(.4,1.4,.5,1)}
+#anim .fi.down{transform:rotateY(180deg)}
+#anim .fi>.cd{--w:100cqw;width:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden;margin:0}
+#anim .fi>.b{position:absolute;inset:0;transform:rotateY(180deg)}
+#anim .xmark{position:absolute;inset:0;display:grid;place-items:center;font:400 64px/1 "Dela Gothic One",sans-serif;color:#e5484d;text-shadow:0 2px 0 #fff;animation:popin .35s cubic-bezier(.3,1.6,.5,1)}
+#anim .xmark::after{content:"✕"}
+#anim .stp{position:fixed;translate:-50% -50%;font:400 30px/1 "Dela Gothic One",sans-serif;padding:10px 16px;border-radius:14px;display:grid;justify-items:center;gap:2px;animation:stampin .4s cubic-bezier(.3,1.6,.5,1) both;white-space:nowrap}
+#anim .stp small{font-size:14px}
+#anim .stp.out{background:#e5484dee;color:#fff;box-shadow:0 8px 24px #000a;rotate:-8deg}
+#anim .stp.safe{background:#3ddc84ee;color:#06301a;font-size:22px;rotate:6deg}
+#anim .stp.soft{background:#0009;color:#fff;font-size:16px}
+#anim .stp.shield{font-size:54px;filter:drop-shadow(0 0 16px #7ef)}
+#anim .stp.think{font-size:40px;background:#fff;color:#000;border-radius:50%;padding:8px;animation:stampin .4s both,bob 1.2s ease-in-out infinite .4s}
+#anim .bub{position:fixed;translate:-50% -100%;background:var(--paper);color:var(--dark);border-radius:14px 14px 14px 4px;padding:6px 10px;display:flex;align-items:center;gap:6px;font:400 20px/1 "Dela Gothic One",sans-serif;box-shadow:0 8px 20px #0009;animation:popin .3s cubic-bezier(.3,1.6,.5,1);white-space:nowrap}
+#anim .bub.vs{translate:-50% -50%;background:var(--acc);color:#fff;border-radius:999px}
+#anim .bub.miss{background:#cfcfd6}
+#anim .acap{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));translate:-50% 0;background:#000a;color:#fff;font-weight:800;font-size:14px;padding:6px 14px;border-radius:999px;display:flex;gap:6px;align-items:center;animation:popin .3s}
+#animSkip{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:16;font:800 12px/1 "M PLUS Rounded 1c",sans-serif;color:#fff;background:#0008;border:0;border-radius:999px;padding:8px 12px;cursor:pointer}
+#animSkip[hidden]{display:none}
+.dock.lock{pointer-events:none}
+@keyframes stampin{from{scale:2.2;opacity:0}to{scale:1;opacity:1}}
+@keyframes bob{50%{translate:-50% calc(-50% - 6px)}}
 .fx{position:fixed;inset:0;display:grid;place-items:center;z-index:15;background:#14070f66}
 .fx .tap{font-size:11px;color:var(--mute);opacity:.8}
 .fx .l1{font-size:16px;font-weight:800}
@@ -347,7 +374,7 @@ function play(S,a){
   const tl=NEEDT.includes(v)?tgtList(S,i,v):[];
   let t=null;
   // 「あてる」：人は出してから推理する（相手と札をあとで選ぶ）。CPU は一度に決める
-  const later=v===1&&tl.length>0&&a.g==null&&a.t==null;
+  const later=v===1&&tl.length>0&&a.g==null;
   if(tl.length&&!later){t=a.t==null?null:+a.t;if(!tl.includes(t))throw 'target'}
   const g=a.g==null?null:+a.g;
   if(v===1&&t!=null&&(g==null||g===1||!CARDS[g]||!inMode(g,S.mode)))throw 'guess';
@@ -492,7 +519,7 @@ const opps=$('#opps'),table=$('#table'),dock=$('#dock'),fx=$('#fx');
 const meI=()=>G&&G.players?G.players.findIndex(p=>p.uid===uid):-1;
 const col=i=>COLORS[i%COLORS.length];
 const pn=i=>esc(G.players[i]?.name||'だれか');
-function myCards(){if(!G||!G.players)return null;if(solo)return S.hands[uid]||[];if(!H||H.seq!==G.seq)return null;return H.cards||[]}
+function myCards(){if(hold&&holdCards)return holdCards;if(!G||!G.players)return null;if(solo)return S.hands[uid]||[];if(!H||H.seq!==G.seq)return null;return H.cards||[]}
 const myNotes=()=>solo?(S.notes[uid]||[]):(H&&H.notes)||[];
 const cardHTML=(v,cls='',tag='div',attr='')=>{const c=CARDS[v];return `<${tag} class="cd ${cls}" style="--k:${c.col}" ${attr}><b>${dn(v)}</b><i>${c.e}</i><span>${c.n}</span></${tag}>`};
 const backHTML=(cls='')=>`<div class="cd back2 ${cls}"></div>`;
@@ -516,7 +543,7 @@ function renderOpps(){
     return `<div class="op${turn?' turn':''}${p.out?' out':''}${just?' just':''}" style="--c:${col(j)}" data-j="${j}">
       <div class="nm"><span class="n">${pn(j)}</span>${p.cpu?'<span class="bd">CPU</span>':''}${turn?'<span class="bd turn">番</span>':''}${p.prot?'<span class="bd prot">🩹守り</span>':''}${p.out?'<span class="bd out">脱落</span>':''}${p.spy&&!p.out?'<span class="bd spy">🗣️</span>':''}<span class="tok">♥${p.tokens}/${G.target}</span></div>
       <div class="disc">${p.disc.length?p.disc.map((v,q)=>mini(v,q===p.disc.length-1&&G.last&&G.last.seq===G.seq?'new':'')).join(''):'<span class="none">まだ出していない</span>'}</div>
-      <div class="hb">${'<i></i>'.repeat(hb)}</div>
+      <div class="hb">${hb?`<div class="hbc">${'<i></i>'.repeat(hb)}</div><small>手札${hb}枚</small>`:''}</div>
     </div>`}).join('');
   G.players.forEach((p,j)=>{if(p.out)seenOut[G.round+':'+j]=1});
   void pick;
@@ -528,7 +555,7 @@ function renderTable(){
     <div class="stack">${G.asideOut?'<div class="cd" style="opacity:.15"></div>':backHTML()}<span>伏せ札</span></div>
     ${(G.faceUp||[]).length?`<div class="stack"><div class="faceup">${G.faceUp.map(v=>mini(v)).join('')}</div><span>はじめに抜いた札</span></div>`:''}
   </div>
-  <ol class="feed">${(G.log||[]).slice(-3).map((t,k,a)=>`<li class="${k===a.length-1?'now':''}${k===a.length-1&&l&&l.seq===G.seq?' new':''}">${steps(t).map((x,q)=>q?`<span class="ar">→ ${esc(x)}</span>`:esc(x)).join('')}</li>`).join('')}</ol>
+  <ol class="feed">${(G.log||[]).slice(-1).map((t,k,a)=>`<li class="${k===a.length-1?'now':''}${k===a.length-1&&l&&l.seq===G.seq?' new':''}">${steps(t).map((x,q)=>q?`<span class="ar">→ ${esc(x)}</span>`:esc(x)).join('')}</li>`).join('')}</ol>
   <div class="tools"><button class="tbtn" data-a="tbl">📋 カード表</button><button class="tbtn" data-a="log">📜 ログ</button></div>`;
 }
 const isMyTurn=()=>{const m=meI();return m>=0&&G.turn===m&&(G.phase==='play'||G.phase==='chancellor'||G.phase==='guess')&&!G.pend};
@@ -556,7 +583,7 @@ function renderDock(){
   dock.hidden=false;
   const me=G.players[m],cards=myCards();
   let h=`<div class="me"><span style="color:${col(m)}">●</span>${pn(m)}${me.prot?'<span class="bd prot">🩹守り</span>':''}${me.out?'<span class="bd out">脱落</span>':''}${me.spy&&!me.out?'<span class="bd spy">🗣️</span>':''}<span class="disc">${me.disc.map(v=>mini(v)).join('')}</span><span class="tok">♥${me.tokens}/${G.target}</span></div>`;
-  const memo=G.phase==='play'||G.phase==='chancellor'||G.phase==='guess'?memoText():'';
+  const memo=!hold&&(G.phase==='play'||G.phase==='chancellor'||G.phase==='guess')?memoText():'';
   if(memo)h+=`<div class="memo">${esc(memo)}</div>`;
   if(G.phase==='roundEnd'||G.phase==='over'){
     const host=solo||G.host===uid,over=G.phase==='over';
@@ -622,7 +649,12 @@ function renderDock(){
   }
   dock.innerHTML=h;
 }
-function renderAll(){if(!G||!G.players)return;renderOpps();renderTable();renderDock()}
+function renderAll(){
+  if(!G||!G.players)return;
+  const real=G;if(hold&&hold.players)G=hold;
+  try{renderOpps();renderTable();renderDock()}finally{G=real}
+  if(!hold){shownG=clone(G);const c=myCards();if(c)shownCards=c.slice()}
+}
 
 /* ---------- 演出 ---------- */
 /* カードの効果を1つずつ見せる（ストーリーボード）
@@ -718,6 +750,199 @@ function storyFrames(l){
   }
   return out;
 }
+/* ---------- テーブルの上の演出：カードが実際に動く ----------
+   新しい手が届いたら、しばらく「手の前の盤面」を表示したまま（hold）、その上でカードを動かして見せる。
+   見る人ごとに、知ってよい情報だけでめくる（のぞく・こうかん・くらべるの中身は本人だけ）。
+   終わったら本当の盤面に切りかえる。 */
+const animLayer=document.createElement('div');animLayer.id='anim';document.body.appendChild(animLayer);
+const skipBtn=document.createElement('button');skipBtn.id='animSkip';skipBtn.type='button';skipBtn.textContent='とばす ▶▶';skipBtn.hidden=true;document.body.appendChild(skipBtn);
+let hold=null,holdCards=null,shownG=null,shownCards=null,prevG=null,animTok=0,animating=false;
+const CANCEL={};
+const SP=0.82;   // 演出全体の速さ（小さいほど速い）
+const W=ms=>new Promise(r=>setTimeout(r,ms));
+const RR=el=>el&&el.getBoundingClientRect();
+const cardH=w=>w*15/11;
+function boxEl(j){return j===meI()?$('#dock .me'):$(`.op[data-j="${j}"]`)}
+function discEl(j){return j===meI()?$('#dock .me .disc'):$(`.op[data-j="${j}"] .disc`)}
+// 手札のカード1枚（j の手札の i 番目。自分は holdCards の値で探す）
+function handCardEl(j,v){
+  if(j===meI()){const els=[...document.querySelectorAll('#dock .hand > *')];const cs=holdCards||[];const k=v!=null?cs.indexOf(v):-1;return els[k>=0?k:els.length-1]||$('#dock .hand')}
+  const is=[...document.querySelectorAll(`.op[data-j="${j}"] .hb i`)];return is[is.length-1]||$(`.op[data-j="${j}"] .hb`)||boxEl(j);
+}
+function rectOf(el,w){const r=RR(el);if(!r)return centerRect();const ww=w||Math.min(r.width,cardWOf(el));return{left:r.left+r.width/2-ww/2,top:r.top+r.height/2-cardH(ww)/2,width:ww}}
+const cardWOf=el=>el&&el.matches&&el.matches('.hb i')?40:el&&el.matches&&el.matches('.hc,.cd')?RR(el).width:56;
+function centerRect(dx=0,w=104){const t=RR($('#table'))||{left:0,top:0,width:innerWidth,height:innerHeight};const top=Math.max(t.top,Math.min(t.top+t.height/2-cardH(w)/2,innerHeight-cardH(w)-20));return{left:t.left+t.width/2-w/2+dx,top,width:w}}
+function mkCard(v,up){const d=document.createElement('div');d.className='fc';d.innerHTML=`<div class="fi${up?'':' down'}">${v!=null?cardHTML(v,'f'):'<div class="cd f"></div>'}${backHTML('b')}</div>`;animLayer.appendChild(d);return d}
+function put(d,r){d.style.left=r.left+'px';d.style.top=r.top+'px';d.style.width=r.width+'px'}
+async function move(tok,d,r,ms=480){
+  const a=d.animate([{left:d.style.left,top:d.style.top,width:d.style.width},{left:r.left+'px',top:r.top+'px',width:r.width+'px'}],{duration:ms*SP,easing:'cubic-bezier(.3,.75,.3,1)',fill:'forwards'});
+  await a.finished.catch(()=>{});put(d,r);a.cancel();if(tok!==animTok)throw CANCEL;
+}
+function setFace(d,v){const f=d.querySelector('.f');if(f&&v!=null)f.outerHTML=cardHTML(v,'f')}
+async function flip(tok,d,v,up=true){if(v!=null)setFace(d,v);d.querySelector('.fi').classList.toggle('down',!up);await step(tok,420)}
+async function step(tok,ms){await W(ms*SP);if(tok!==animTok)throw CANCEL}
+function shake(d,ms=700){d.animate([{transform:'none'},{transform:'translateX(-4px) rotate(-3deg)'},{transform:'translateX(4px) rotate(3deg)'},{transform:'none'}],{duration:180,iterations:Math.round(ms/180)})}
+function hideEl(el){if(el&&el!==$('#dock .hand'))el.style.visibility='hidden'}
+// 箱の上にスタンプ（✕ 脱落・セーフ・🩹 など）
+function stamp(j,html,cls=''){const b=RR(boxEl(j));if(!b)return null;const e=document.createElement('div');e.className='stp '+cls;e.innerHTML=html;e.style.left=(b.left+b.width/2)+'px';e.style.top=(b.top+b.height/2)+'px';animLayer.appendChild(e);return e}
+function caption(html){const e=document.createElement('div');e.className='acap';e.innerHTML=html;const t=RR($('#table'));if(t)e.style.top=(t.top+6)+'px';animLayer.appendChild(e);return e}
+function bubbleAt(r,html){const e=document.createElement('div');e.className='bub';e.innerHTML=html;e.style.left=(r.left+r.width/2)+'px';e.style.top=r.top+'px';animLayer.appendChild(e);return e}
+async function moveBub(tok,e,r,ms=600){const a=e.animate([{left:e.style.left,top:e.style.top},{left:(r.left+r.width/2)+'px',top:r.top+'px'}],{duration:ms*SP,easing:'cubic-bezier(.3,.75,.3,1)',fill:'forwards'});await a.finished.catch(()=>{});e.style.left=(r.left+r.width/2)+'px';e.style.top=r.top+'px';a.cancel();if(tok!==animTok)throw CANCEL}
+
+function realCards(){const h=hold;hold=null;const c=myCards();hold=h;return c}
+function animFinish(){
+  animating=false;hold=null;holdCards=null;animLayer.innerHTML='';skipBtn.hidden=true;dock.classList.remove('lock');
+  fxBusyUntil=Date.now();
+  if(G&&G.players){renderAll();afterStory(0);setTimeout(noteFx,30)}
+}
+skipBtn.onclick=()=>{animTok++;animFinish()};
+
+async function tableAnim(l){
+  const tok=++animTok;animLayer.innerHTML='';
+  animating=true;skipBtn.hidden=false;dock.classList.add('lock');
+  renderAll();
+  try{await runAnim(tok,l)}catch(e){if(e!==CANCEL)console.error(e)}
+  if(tok===animTok)animFinish();
+}
+
+async function runAnim(tok,l){
+  const me=meI(),by=l.by,v=l.v,t=l.t;
+  const nm=j=>j===me?'あなた':esc(G.players[j]?.name||'');
+  const nt=k=>{const ns=myNotes();for(let q=ns.length-1;q>=0;q--){const n=ns[q];if(n.k===k&&n.seq===l.seq-1){lastNote=Math.max(lastNote,n.seq);return n}}return null};
+  const lastDisc=j=>{const d=G.players[j]?.disc||[];return d[d.length-1]};
+  const rc=realCards()||[];
+  const out=j=>stamp(j,'✕<small>脱落</small>','out');
+  // 「えらぶ」で残す札を選んだ：2枚を山札の下へ
+  if(l.k==='keep'){
+    caption(`${mini(6)} ${nm(by)}が2枚を山札の下へ`);
+    const src=by===me?[...document.querySelectorAll('#dock .hand > *')].slice(-2):[...document.querySelectorAll(`.op[data-j="${by}"] .hb i`)].slice(-2);
+    const ds=[];for(const el of src.length?src:[handCardEl(by)]){const d=mkCard(null,false);put(d,rectOf(el));hideEl(el);ds.push(d)}
+    const dk=rectOf($('.stack .deck'),62);
+    await Promise.all(ds.map((d,k)=>W(k*120).then(()=>move(tok,d,dk,520))));
+    ds.forEach(d=>d.remove());
+    await drawNext(tok,l);return;
+  }
+  // 1）出したカード：手札から真ん中へ → 表にする（全員に見える）
+  let pc=null;
+  if(l.k!=='guess'){
+    const src=handCardEl(by,v);const d=mkCard(v,false);put(d,rectOf(src));hideEl(src);pc=d;
+    caption(`${nm(by)}の番`);
+    await move(tok,d,centerRect(),520);await flip(tok,d,v);await step(tok,650);
+  }
+  // 出した札を捨て札の列へ
+  const toDisc=async()=>{if(!pc)return;const r=rectOf(discEl(by),34);await move(tok,pc,r,420);pc.remove();pc=null};
+
+  if(v===1&&l.k==='played'){
+    await toDisc();
+    stamp(by,'🤔','think');await step(tok,900);return;     // ここで本人が相手と札を選ぶ
+  }
+  if(NEEDT.includes(v)&&t==null){
+    await toDisc();const s=stamp(by,'効果なし','soft');await step(tok,900);s&&s.remove();await drawNext(tok,l);return;
+  }
+  switch(v){
+    case 1:{ // あてる：吹き出しが相手の手札へ → ぷるぷる → 当たればめくれて脱落
+      await toDisc();
+      const g=l.g,hit=!!l.hit,tc=handCardEl(t);
+      const b=bubbleAt(rectOf(boxEl(by)),`${mini(g)}<b>？</b>`);
+      // 吹き出しは相手の手札のすぐ横（画面の内側）へ
+      const tr0=rectOf(tc),bx=Math.min(innerWidth-70,Math.max(70,tr0.left+tr0.width/2-(tr0.left>innerWidth/2?90:-90)));
+      await step(tok,350);await moveBub(tok,b,{left:bx-tr0.width/2,width:tr0.width,top:tr0.top+cardH(tr0.width)/2+14},650);
+      const d=mkCard(t===me?rc[0]??null:null,false);put(d,rectOf(tc));hideEl(tc);
+      shake(d,900);await step(tok,1000);
+      if(hit){
+        await move(tok,d,centerRect(),420);await flip(tok,d,g);b.remove();
+        const s=stamp(t,'✕<small>当たり</small>','out');await step(tok,700);
+        await move(tok,d,rectOf(discEl(t),34),420);d.remove();s&&s.remove();out(t);await step(tok,900);
+      }else{
+        b.classList.add('miss');b.innerHTML=`${mini(g)}<b>✕</b>`;
+        if(t===me){await flip(tok,d,rc[0]);await step(tok,500)}
+        const sf=stamp(t,'セーフ','safe');await step(tok,900);
+        if(t===me)await flip(tok,d,null,false);
+        b.remove();sf&&sf.remove();await move(tok,d,rectOf(tc),380);d.remove();
+      }
+      break}
+    case 2:{ // のぞく：相手の手札が出した人のほうへ持ち上がる。中身は本人だけ
+      await toDisc();
+      const tc=handCardEl(t),d=mkCard(null,false);put(d,rectOf(tc));hideEl(tc);
+      const to=centerRect(0,96);await move(tok,d,to,520);
+      if(by===me){const n=nt('peek');await flip(tok,d,n?n.v:null);await step(tok,1600);await flip(tok,d,null,false)}
+      else{const e=bubbleAt({...to,top:to.top-6},'👀');if(t===me){await flip(tok,d,rc[0]);await step(tok,1100);await flip(tok,d,null,false)}else await step(tok,1300);e.remove()}
+      await move(tok,d,rectOf(tc),450);d.remove();
+      break}
+    case 3:{ // くらべる：2人の手札が真ん中で向かい合う
+      await toDisc();
+      const a=by,b=t,inv=me===a||me===b,tie=!!l.tie,lo=l.lo;
+      const ea=handCardEl(a),eb=handCardEl(b);
+      const da=mkCard(null,false),db_=mkCard(null,false);put(da,rectOf(ea));put(db_,rectOf(eb));hideEl(ea);hideEl(eb);
+      const ra=centerRect(-62,96),rb=centerRect(62,96);
+      await Promise.all([move(tok,da,ra,520),move(tok,db_,rb,520)]);
+      const vs=bubbleAt({...centerRect(0,10),top:ra.top+cardH(96)/2-14},'<b>VS</b>');vs.classList.add('vs');
+      const valOf=j=>j===me?(lo===me?lastDisc(me):rc[0]):(lo===j&&!tie?lastDisc(j):((nt('baron')||{}).v));
+      const D={[a]:da,[b]:db_};
+      if(inv){
+        const oth=me===a?b:a;
+        await flip(tok,D[me],valOf(me));await step(tok,500);
+        shake(D[oth],700);await step(tok,750);await flip(tok,D[oth],valOf(oth));await step(tok,700);
+      }else{shake(da,900);shake(db_,900);await step(tok,1000);if(!tie){await flip(tok,D[lo],lastDisc(lo));await step(tok,500)}}
+      vs.remove();
+      if(tie){const e=bubbleAt({...centerRect(0,10),top:ra.top-30},'＝ 引き分け');await step(tok,1100);e.remove();
+        if(inv)await flip(tok,D[me],null,false);
+        await Promise.all([move(tok,da,rectOf(ea),450),move(tok,db_,rectOf(eb),450)]);da.remove();db_.remove();}
+      else{
+        const win=lo===a?b:a;const x=document.createElement('div');x.className='xmark';D[lo].appendChild(x);
+        D[win].animate([{transform:'scale(1)'},{transform:'scale(1.12)'},{transform:'scale(1)'}],{duration:500});
+        await step(tok,900);
+        if(win===me||inv)await flip(tok,D[win],null,false);
+        await Promise.all([move(tok,D[lo],rectOf(discEl(lo),34),450),move(tok,D[win],rectOf(win===a?ea:eb),450)]);
+        da.remove();db_.remove();out(lo);await step(tok,900);
+      }
+      break}
+    case 4:{await toDisc();stamp(by,'🩹','shield');await step(tok,1100);break}
+    case 5:{ // すてさせる：相手の手札が真ん中でめくれて捨て札へ → 山札から1枚
+      await toDisc();
+      const dv=l.dv,tc=handCardEl(t),d=mkCard(null,false);put(d,rectOf(tc));hideEl(tc);
+      await move(tok,d,centerRect(),480);await flip(tok,d,dv);await step(tok,600);
+      await move(tok,d,rectOf(discEl(t),34),420);d.remove();
+      if(dv===9){out(t);await step(tok,1000);break}
+      if(dv==null)break;
+      const n=mkCard(null,false);put(n,rectOf($('.stack .deck'),62));await move(tok,n,rectOf(tc),520);
+      if(t===me){await flip(tok,n,rc[0]);await step(tok,700)}
+      n.remove();
+      break}
+    case 6:{ // えらぶ：山札から2枚引く
+      await toDisc();
+      if(!l.n){const s=stamp(by,'山札なし','soft');await step(tok,900);s&&s.remove();break}
+      const dk=rectOf($('.stack .deck'),62),tr=rectOf(handCardEl(by));
+      const ds=[];for(let k=0;k<l.n;k++){const d=mkCard(null,false);put(d,dk);ds.push(d)}
+      await Promise.all(ds.map((d,k)=>W(k*160).then(()=>move(tok,d,{...tr,left:tr.left+(k-0.5)*18},520))));
+      await step(tok,500);ds.forEach(d=>d.remove());
+      return;   // このあと本人が残す1枚を選ぶ
+    }
+    case 7:{ // こうかん：2人の手札が入れかわる
+      await toDisc();
+      const a=by,b=t,ea=handCardEl(a),eb=handCardEl(b);
+      const da=mkCard(null,false),db_=mkCard(null,false);const ra=rectOf(ea),rb=rectOf(eb);put(da,ra);put(db_,rb);hideEl(ea);hideEl(eb);
+      const mid=centerRect(0,90);
+      await Promise.all([move(tok,da,{...mid,left:mid.left-40},420),move(tok,db_,{...mid,left:mid.left+40},420)]);
+      await Promise.all([move(tok,da,{...mid,left:mid.left+40,top:mid.top+14},380),move(tok,db_,{...mid,left:mid.left-40,top:mid.top-14},380)]);
+      await Promise.all([move(tok,da,rb,480),move(tok,db_,ra,480)]);
+      if(me===a||me===b){const mine=me===a?db_:da;const n=nt('king');await flip(tok,mine,n?n.v:rc[0]);await step(tok,1100)}
+      da.remove();db_.remove();
+      break}
+    case 9:{await toDisc();out(by);await step(tok,1100);break}
+    default:{await toDisc();await step(tok,300)}
+  }
+  await drawNext(tok,l);
+}
+// 次の人が山札から1枚引く
+async function drawNext(tok,l){
+  if(!G||G.phase!=='play'||G.turn==null||G.players[G.turn].out||(G.last&&G.last.seq!==l.seq))return;
+  const j=G.turn,dk=$('.stack .deck');if(!dk)return;
+  const d=mkCard(null,false);put(d,rectOf(dk,62));
+  const tgt=j===meI()?$('#dock .hand'):($(`.op[data-j="${j}"] .hb`)||boxEl(j));
+  await step(tok,200);await move(tok,d,rectOf(tgt,j===meI()?90:40),520);d.remove();
+}
+
 function fxSync(){
   const l=G.last;
   if(fxInit){fxInit=false;lastSeen=l?.seq??-1;const ns=myNotes();lastNote=ns.length?ns[ns.length-1].seq:-1;return}
@@ -728,11 +953,13 @@ function fxSync(){
     const go=()=>{
       if(!G||!G.last||G.last.seq!==l.seq)return;
       if(!solo&&amP()&&(!H||H.seq!==G.seq)&&Date.now()-t0<1500){storyT.push(setTimeout(go,100));return}
-      const d=storyPlay(storyFrames(l));
-      setTimeout(noteFx,d+50);
-      afterStory(d);
+      tableAnim(l);
     };
-    storyStop();go();
+    storyStop();
+    // 手の前の盤面を出したまま待つ
+    if(!animating){hold=prevG&&prevG.seq===l.seq-1?clone(prevG):shownG;holdCards=shownCards}
+    else{animTok++;animLayer.innerHTML='';hold=prevG?clone(prevG):shownG}
+    animating=true;go();
     return;
   }
   {const ns=myNotes(),n=ns[ns.length-1];if(n&&n.seq>lastNote)notePending=true}
@@ -744,7 +971,7 @@ function afterStory(d){
 }
 function noteFx(){
   if(!G||!G.players)return;
-  if(storyT.length)return;   // 効果の演出中は出さない（演出の中で見せる。終わったらもう一度呼ばれる）
+  if(storyT.length||animating)return;   // 効果の演出中は出さない（演出の中で見せる。終わったらもう一度呼ばれる）
   const ns=myNotes(),n=ns[ns.length-1];if(!n||n.seq<=lastNote){notePending=false;return}
   lastNote=n.seq;
   const wait=Math.max(0,fxBusyUntil-Date.now());
@@ -782,10 +1009,10 @@ function showRR(){
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
   const a=b.dataset.a;
-  if(a==='pick'){const q=+b.dataset.q;sel=sel&&sel.q===q?null:{q,t:null,g:null};const cs=myCards();if(sel&&G.phase==='play'){const tl=NEEDT.includes(cs[q])?tgtList(G,meI(),cs[q]):[];if(tl.length===1)sel.t=tl[0]}renderDock();renderOpps()}
+  if(a==='pick'){const q=+b.dataset.q;sel=sel&&sel.q===q?null:{q,t:null,g:null};const cs=myCards();if(sel&&G.phase==='play'&&cs[q]!==1){const tl=NEEDT.includes(cs[q])?tgtList(G,meI(),cs[q]):[];if(tl.length===1)sel.t=tl[0]}renderDock();renderOpps()}
   else if(a==='tgt'){sel.t=+b.dataset.j;renderDock()}
   else if(a==='gs'){sel.g=+b.dataset.g;renderDock()}
-  else if(a==='play'){const cs=myCards();if(!sel||!cs)return;act({k:'play',v:cs[sel.q],t:sel.t,g:sel.g})}
+  else if(a==='play'){const cs=myCards();if(!sel||!cs)return;const v=cs[sel.q];act({k:'play',v,t:v===1?null:sel.t,g:v===1?null:sel.g})}
   else if(a==='keep'){const cs=myCards();if(!sel||!cs)return;act({k:'keep',v:cs[sel.q]})}
   else if(a==='guessgo'){if(!sel||sel.t==null||sel.g==null)return;act({k:'guess',v:1,t:sel.t,g:sel.g})}
   else if(a==='next'){$('#rrOv').hidden=true;nextR()}
@@ -904,7 +1131,7 @@ function subHand(){
   unH=db.doc(`love/${code}/hands/${uid}_${G.gid}`).onSnapshot(d=>{H=d.exists?d.data():null;if(G&&G.players&&G.phase!=='lobby'){renderAll();noteFx()}},()=>{});
 }
 function applyState(ng){
-  const prev=G;G=ng;
+  const prev=G;prevG=prev;G=ng;
   if(G.phase==='lobby'){showRoom();opps.innerHTML='';table.innerHTML='';dock.hidden=true;$('#rrOv').hidden=true;return}
   $('#lobby').hidden=true;
   if(G.phase!=='roundEnd'&&G.phase!=='over')$('#rrOv').hidden=true;
