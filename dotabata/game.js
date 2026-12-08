@@ -11,6 +11,8 @@ import { createWorld, step, grab, moveChef, facing, isSolid, tileAt, pack, unpac
 import { MAPS, RECIPES, mapById } from './maps.js';
 import { createRenderer } from './render.js';
 import { createControls } from './input.js';
+import { tryGrab, workInfo, nextHint, orderProgress, STEPS } from './guide.js';
+import { spriteURL } from './sprites.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -69,6 +71,8 @@ function newGameLocal() {   // 新しい回が始まった：自分のコック�
 /* ---------- つかむ・置く ---------- */
 function doGrab() {
   if (!world || scr !== 'play' || paused || netDown) return;
+  const tr = tryGrab(world, me, mine);
+  if (!tr.ok) { showWhy(tr.why); if (isHost) return; }
   if (isHost) grab(world, me, mine.x, mine.y, mine.dx, mine.dy);
   else session.sendSure({ k: 'g', x: mine.x, y: mine.y, dx: mine.dx, dy: mine.dy, n: ++grabN });
 }
@@ -81,7 +85,7 @@ const loop = createLoop({
     if (!world) return;
     const frozen = paused || netDown || scr !== 'play' || world.phase !== 'play';
     const remoteNow = remotePos();
-    moveChef(world, mine, frozen ? { x: 0, y: 0 } : ctrl, dt, session && remoteNow.x > -5 ? remoteNow : null);
+    moveChef(world, mine, frozen ? { x: 0, y: 0 } : R.stickToWorld(ctrl.x, ctrl.y), dt, session && remoteNow.x > -5 ? remoteNow : null);
     if (isHost && !paused && !netDown && scr === 'play') {
       const chefs = [];
       chefs[me] = { x: mine.x, y: mine.y, dx: mine.dx, dy: mine.dy, work: ctrl.work };
@@ -116,41 +120,80 @@ function draw() {
   if (!world) return;
   const now = performance.now();
   const chefs = [];
-  chefs[me] = { ...mine, held: world.held[me], name: names[me], work: ctrl.work };
-  if (session && other.x > -5) { const p = remotePos(); chefs[1 - me] = { ...p, held: world.held[1 - me], name: names[1 - me] }; }
-  const f = scr === 'play' ? facing(world, mine.x, mine.y, mine.dx, mine.dy) : null;
-  R.draw(world, chefs, me, now, f);
+  chefs[me] = { ...mine, held: world.held[me], name: names[me], work: ctrl.work, chopping: ctrl.work && ui.work && ui.work.ok && ui.work.label === '切る' };
+  if (session && other.x > -5) {
+    const p = remotePos(), ow = workInfo(world, 1 - me, p);
+    chefs[1 - me] = { ...p, held: world.held[1 - me], name: names[1 - me], work: p.work, chopping: p.work && ow.ok && ow.label === '切る' };
+  }
+  const aim = scr === 'play' && world.phase === 'play' && ui.grab && ui.grab.f ? { ...ui.grab.f, ok: ui.grab.ok } : null;
+  R.draw(world, chefs, me, now, aim, scr === 'play' && guideOn ? ui.hintCells : null);
   hud(now);
 }
-function layout() { if (!world) return; const st = $('#stage').getBoundingClientRect(); R.fit(world, st.width, st.height); }
+function layout() { if (!world) return; const st = $('#stage').getBoundingClientRect(); R.fit(world, st.width, st.height, innerHeight >= innerWidth); }
 addEventListener('resize', () => setTimeout(layout, 60));
 
-/* ---------- 上の表示：時間・提供数・注文 ---------- */
-let hudKey = '';
+/* ---------- 上の表示：時間・提供数・注文・案内・ボタン ---------- */
+let hudKey = '', guideOn = ls.get('dtGuide') !== 'off';
+const ui = { grab: null, work: null, hint: null, hintCells: [], at: 0 };
+$('#scoreIc').src = spriteURL('dish:burger');
+const STEP_ING = k => spriteURL(k);
 function hud(now) {
   const rm = remain(world), sec = Math.ceil(rm);
-  const tm = $('#time'); const tt = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-  if (tm.textContent !== tt) tm.textContent = tt;
+  const tt = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  if ($('#time').textContent !== tt) $('#time').textContent = tt;
+  const tm = $('#timer'); tm.style.setProperty('--p', (rm / DUR).toFixed(3));
+  tm.style.setProperty('--tc', rm <= 10 ? 'var(--bad)' : rm <= 30 ? 'var(--warn)' : 'var(--ok)');
   tm.classList.toggle('low', world.phase === 'play' && rm <= 10);
-  const sv = `🍽️ ${world.served}品`; if ($('#served').textContent !== sv) $('#served').textContent = sv;
-  // 注文（カード）は中身が変わったときだけ作り直し、時間のバーは毎回
+  const sv = String(world.served); if ($('#served').textContent !== sv) $('#served').textContent = sv;
+  // 注文カード（中身が変わったときだけ作り直す）
   const key = world.orders.map(o => o.id).join(',');
   const box = $('#orders');
   if (key !== hudKey) {
     hudKey = key;
-    box.innerHTML = world.orders.map(o => { const r = RECIPES[o.r]; return `<div class="tk" data-id="${o.id}"><span class="ic">${r.icon}</span><span class="ing">${ingIcons(o.r)}</span><span class="tb"><i></i></span></div>`; }).join('');
+    box.innerHTML = world.orders.slice(0, 4).map((o, k) => { const r = RECIPES[o.r];
+      return `<div class="oc${k ? '' : ' first'}" data-id="${o.id}"><div class="top"><img src="${spriteURL('dish:' + o.r)}" alt="">${esc(r.name)}</div>
+        <div class="steps">${STEPS[o.r].map(st => `<div class="st"><img src="${STEP_ING(st.k)}" alt=""><small>${esc(st.how)}</small></div>`).join('')}</div>
+        <div class="bar"><i></i></div></div>`; }).join('');
   }
-  world.orders.forEach(o => {
+  world.orders.slice(0, 4).forEach(o => {
     const el = box.querySelector(`[data-id="${o.id}"]`); if (!el) return;
     const left = Math.max(0, 1 - (world.t - o.t0) / o.life);
-    el.querySelector('i').style.width = (left * 100) + '%';
-    el.classList.toggle('warn', left < 0.45); el.classList.toggle('late', left < 0.2);
+    el.querySelector('.bar i').style.width = (left * 100).toFixed(1) + '%';
+    el.classList.toggle('warn', left < 0.45 && left >= 0.2); el.classList.toggle('late', left < 0.2);
   });
+  // 案内とボタン（0.1秒ごと）
+  if (now - ui.at > 100) {
+    ui.at = now;
+    const live = scr === 'play' && world.phase === 'play';
+    ui.grab = live ? tryGrab(world, me, mine) : null;
+    ui.work = live ? workInfo(world, me, mine) : null;
+    ui.hint = live ? nextHint(world, me, mine) : null;
+    ui.hintCells = ui.hint ? ui.hint.cells : [];
+    const A = $('#btnA'), B = $('#btnB');
+    const la = ui.grab ? ui.grab.label : 'つかむ', lb = ui.work ? ui.work.label : '切る';
+    if ($('#lbA').textContent !== la) $('#lbA').textContent = la;
+    if ($('#lbB').textContent !== lb) $('#lbB').textContent = lb;
+    A.classList.toggle('off', !live || !ui.grab.ok); A.classList.toggle('warn', !!(ui.grab && ui.grab.warn));
+    B.classList.toggle('off', !live || !ui.work.ok);
+    const gt = !live ? (world.phase === 'count' ? 'まもなくスタート！ 注文カードを見ておこう' : '') : ui.grab && ui.grab.warn ? `⚠ ${ui.grab.warn}` : ui.hint ? ui.hint.text : '注文カードを見て、材料を取りに行こう';
+    if ($('#guideTx').textContent !== gt) $('#guideTx').textContent = gt;
+    $('#guide').classList.toggle('off', !guideOn || !gt);
+    // 注文の工程の進み
+    const pg = orderProgress(world);
+    world.orders.slice(0, 4).forEach((o, k) => { const el = box.querySelector(`[data-id="${o.id}"]`); if (!el) return; el.querySelectorAll('.st').forEach((c, j) => { const v = pg[k][j]; c.className = 'st s' + v; }); });
+  }
   // カウントダウン
   const cd = $('#count');
   if (world.phase === 'count' && scr === 'play') { const n = Math.ceil(-world.t); cd.hidden = false; cd.classList.remove('go'); if (cd.textContent !== String(n)) { cd.textContent = n; sound.count(false); } }
   else if (!cd.hidden && world.phase === 'play' && world.t < 0.8) { if (cd.textContent !== 'スタート！') { cd.textContent = 'スタート！'; cd.classList.add('go'); sound.count(true); } }
   else cd.hidden = true;
+}
+/* 押しても何も起きなかったときの理由 */
+function showWhy(t) {
+  if (!t) return;
+  const w = $('#why'); w.textContent = t; w.hidden = false; w.style.animation = 'none'; void w.offsetWidth; w.style.animation = '';
+  clearTimeout(showWhy.t); showWhy.t = setTimeout(() => { w.hidden = true; }, 1800);
+  buzz(20);
 }
 const ingIcons = r => ({ salad: '🥬🍅', soup: '🍅🍅🍅', burger: '🍞🥩🥬' })[r] || '';
 
@@ -169,17 +212,17 @@ function effects() {
     switch (e.k) {
       case 'take': if (e.who === me) sound.take(); break;
       case 'put': case 'plate': case 'trash': if (e.who === me) sound.put(); break;
-      case 'cut': sound.cut(); break;
-      case 'serve': sound.serve(); buzz(30); R.float(e.x + 0.5, e.y + 0.3, `+1 ${RECIPES[e.r].icon}`, '#ffd34d'); $('#served').classList.remove('pop'); void $('#served').offsetWidth; $('#served').classList.add('pop'); break;
+      case 'cut': sound.cut(); R.burst(e.x + 0.5, e.y + 0.4); break;
+      case 'serve': sound.serve(); buzz(30); R.float(e.x + 0.5, e.y + 0.3, '+1', '#ffd34d'); R.burst(e.x + 0.5, e.y + 0.4); const sb = $('#scoreBox'); sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop'); break;
       case 'wrong': sound.wrong(); R.float(e.x + 0.5, e.y + 0.3, 'ちがう！', '#ff6262'); if (e.who === me) buzz([40, 40, 40]); break;
-      case 'done': sound.done(); break;
+      case 'done': sound.done(); R.burst(at(e.i).x, at(e.i).y + 0.1); R.float(at(e.i).x, at(e.i).y, 'できた！', '#7dffb0'); break;
       case 'burnt': sound.burnt(); R.float(at(e.i).x, at(e.i).y, '焦げた！', '#ff9b4a'); break;
-      case 'fire': sound.fire(); buzz([80, 60, 80]); banner('🔥 火事だ！', '', '消火器（🧯）を持って作業ボタン'); break;
+      case 'fire': sound.fire(); buzz([80, 60, 80]); banner('火事だ！', '', '消火器を持って「消火」を長押し'); break;
       case 'out': sound.out(); R.float(e.x + 0.5, e.y + 0.3, '消えた', '#bfe6f7'); break;
       case 'rush': sound.rush(); buzz([60, 40, 60]); banner('ラッシュ！', 'blue', '注文が一気に来た'); break;
       case 'move': sound.move(); banner('キッチンが動く！', 'green'); break;
-      case 'expire': sound.expire(); R.float(world.L.w / 2, 0.8, `時間切れ ${RECIPES[e.r].icon}`, '#ff6262'); break;
-      case 'hot': if (e.who === me) R.float(mine.x, mine.y - 0.6, 'あつい！', '#ff9b4a'); break;
+      case 'expire': sound.expire(); showWhy(`${RECIPES[e.r].name}の注文が時間切れ…`); break;
+      case 'hot': break;
     }
   }
 }
@@ -190,7 +233,7 @@ function showMenu() {
   scr = 'menu'; $('#result').hidden = true; $('#menu').hidden = false;
   $('#maps').innerHTML = MAPS.map(m => {
     const b = +ls.get(bestKey(m.id)) || 0;
-    return `<button class="mp${isHost ? '' : ' wait'}" type="button" data-map="${m.id}"><span class="ic">${m.recipes.map(r => RECIPES[r].icon).join('')}</span><b>${esc(m.name)}</b><span>${esc(m.blurb)}</span><em>${b ? `ベスト<br>${b}品` : ''}</em></button>`;
+    return `<button class="mp${isHost ? '' : ' wait'}" type="button" data-map="${m.id}"><span class="ic">${m.recipes.map(r => `<img src="${spriteURL('dish:' + r)}" alt="">`).join('')}</span><b>${esc(m.name)}</b><span>${esc(m.blurb)}</span><em>${b ? `ベスト<br>${b}品` : ''}</em></button>`;
   }).join('');
   $('#menuNote').textContent = session ? (isHost ? 'マップを選ぶと、2人とも始まります' : `マップを選ぶと${names[1 - me] || '相手'}に伝わって始まります`) : 'ひとりで練習（コックは1人）';
 }

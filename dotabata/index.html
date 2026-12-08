@@ -15,20 +15,25 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="../shared/ui/lobby.css">
 </head><body>
+<div id="app">
 <header id="hud">
   <div class="row">
-    <span class="time" id="time">1:30</span>
-    <span class="served" id="served">🍽️ 0品</span>
+    <div class="timer" id="timer"><b id="time">1:30</b></div>
+    <div class="score" id="scoreBox"><img id="scoreIc" alt=""><b id="served">0</b><small>品</small></div>
     <span class="sp"></span>
     <span id="pzSlot"></span>
   </div>
   <div class="orders" id="orders"></div>
+  <div class="guide" id="guide"><span class="gi">👉</span><span id="guideTx">注文を見て、材料を取りに行こう</span></div>
 </header>
-<div id="stage"><canvas id="cv" aria-label="キッチン"></canvas><div class="banner" id="banner" hidden></div><div class="count" id="count" hidden></div></div>
-<div id="stick" aria-label="移動スティック"><div class="base" id="base"><div class="knob" id="knob"></div></div><span class="hint">ここを指でなぞって移動</span></div>
-<div id="btns">
-  <button class="act b" id="btnB" type="button" aria-label="作業（押しっぱなし）">🔪<small>作業</small></button>
-  <button class="act a" id="btnA" type="button" aria-label="つかむ・置く">✋<small>つかむ／置く</small></button>
+<div id="stage"><canvas id="cv" aria-label="キッチン"></canvas><div class="banner" id="banner" hidden></div><div class="count" id="count" hidden></div><div class="why" id="why" hidden></div></div>
+<div id="ctrl">
+  <div id="stick" aria-label="移動スティック"><div class="base" id="base"><div class="knob" id="knob"></div></div><span class="hint">ここをなぞって移動</span></div>
+  <div id="btns">
+    <button class="act b" id="btnB" type="button" aria-label="作業（押しっぱなし）"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38 L30 12 Q34 8 37 11 L16 40 Z" fill="#eef2f7" stroke="#4a2c1a" stroke-width="3" stroke-linejoin="round"/><rect x="6" y="35" width="12" height="7" rx="3" transform="rotate(-52 12 38)" fill="#7a4a2a" stroke="#4a2c1a" stroke-width="3"/></svg><b id="lbB">切る</b></button>
+    <button class="act a" id="btnA" type="button" aria-label="つかむ・置く"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 26 V12 a3 3 0 0 1 6 0 V22 V9 a3 3 0 0 1 6 0 V22 V11 a3 3 0 0 1 6 0 V24 V16 a3 3 0 0 1 6 0 V30 q0 12 -12 12 h-4 q-8 0 -12 -8 l-5 -9 a3 3 0 0 1 5 -3 z" fill="#ffe2c8" stroke="#4a2c1a" stroke-width="3" stroke-linejoin="round"/></svg><b id="lbA">取る</b></button>
+  </div>
+</div>
 </div>
 
 <section class="sheet" id="menu" hidden>
@@ -43,7 +48,6 @@
     </ol>
     <div class="maps" id="maps"></div>
     <p class="note" id="menuNote"></p>
-    <p class="note tilt">📱 スマホはよこ持ちがおすすめ（キッチンが大きく見える）</p>
     <button class="ghost" id="menuQuit" type="button">やめて、ゲーム一覧へ</button>
   </div>
 </section>
