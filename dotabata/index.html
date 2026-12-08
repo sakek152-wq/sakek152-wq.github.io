@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>ドタバタ料理店</title>
+<meta name="description" content="2人で注文をさばく協力クッキング。90秒で何品出せるか。">
+<meta name="theme-color" content="#1b1420">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../shared/ui/lobby.css">
+</head><body>
+<header id="hud">
+  <div class="row">
+    <span class="time" id="time">1:30</span>
+    <span class="served" id="served">🍽️ 0品</span>
+    <span class="sp"></span>
+    <span id="pzSlot"></span>
+  </div>
+  <div class="orders" id="orders"></div>
+</header>
+<div id="stage"><canvas id="cv" aria-label="キッチン"></canvas><div class="banner" id="banner" hidden></div><div class="count" id="count" hidden></div></div>
+<div id="stick" aria-label="移動スティック"><div class="base" id="base"><div class="knob" id="knob"></div></div><span class="hint">ここを指でなぞって移動</span></div>
+<div id="btns">
+  <button class="act b" id="btnB" type="button" aria-label="作業（押しっぱなし）">🔪<small>作業</small></button>
+  <button class="act a" id="btnA" type="button" aria-label="つかむ・置く">✋<small>つかむ／置く</small></button>
+</div>
+
+<section class="sheet" id="menu" hidden>
+  <div class="card">
+    <h1>ドタバタ料理店</h1>
+    <p class="lead">2人で注文をさばけ！ <b>90秒</b>で何品出せるか。</p>
+    <ol class="how">
+      <li><b>✋</b> 箱から食材を取る・台に置く・皿にのせる</li>
+      <li><b>🔪</b> まな板の前で押しっぱなし＝切る（消火器を持っているときは消火）</li>
+      <li>コンロで焼く・煮る。放っておくと<b>焦げて火事</b>に！</li>
+      <li>注文どおりに皿へ盛って、<b>🛎️ 提供口</b>へ</li>
+    </ol>
+    <div class="maps" id="maps"></div>
+    <p class="note" id="menuNote"></p>
+    <p class="note tilt">📱 スマホはよこ持ちがおすすめ（キッチンが大きく見える）</p>
+    <button class="ghost" id="menuQuit" type="button">やめて、ゲーム一覧へ</button>
+  </div>
+</section>
+
+<section class="sheet" id="result" hidden>
+  <div class="card">
+    <p class="mapname" id="rMap"></p>
+    <h2 class="big-num"><span id="rServed">0</span><small>品</small></h2>
+    <p class="best" id="rBest"></p>
+    <div class="stats" id="rStats"></div>
+    <div class="btns" id="rBtns"></div>
+  </div>
+</section>
+
+<section class="sheet" id="netOv" hidden>
+  <div class="card small"><h2 id="netTitle">通信が途切れています</h2><p class="lead" id="netText">つなぎ直しています…</p></div>
+</section>
+
+<script type="module" src="game.js"></script>
+</body></html>

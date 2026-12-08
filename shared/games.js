@@ -23,6 +23,8 @@ export const GAMES = [
     blurb: 'パドルではじいてゴール', desc: 'パドルをはじいて、相手のゴールへパックを打ちこもう。先に5点で勝ち。', tags: ['アクション', 'リアルタイム'] },
   { id: 'bomb-link', title: 'BOMB LINK', path: '/bomb-link/', min: 2, max: 2, kind: 'arcade', genre: '協力', color: '#ff4d3d', icon: '💣',
     blurb: '話しながら爆弾を解除', desc: '爆弾は片方の画面に、解除マニュアルはもう片方に。通話で話しながら、2人で爆弾を解除する協力ゲーム。', tags: ['協力', '通話しながら'] },
+  { id: 'dotabata', title: 'ドタバタ料理店', path: '/dotabata/', min: 2, max: 2, kind: 'arcade', genre: '協力', color: '#ffb03d', icon: '🍳',
+    blurb: '2人で注文をさばく大騒ぎキッチン', desc: '切る・焼く・盛る・出す。焦げたら火事、ラッシュで大混乱。90秒で何品出せるか。', tags: ['協力', 'アクション'] },
 ];
 
 export const HUB_MAX = 999;      // 固定の部屋は古い席が残るので、人数では断らない

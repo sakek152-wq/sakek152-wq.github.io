@@ -26,5 +26,9 @@ export const ART = {
   'air-hockey': `<div class="art a5" aria-hidden="true">
         <div class="tb"></div><i class="pd pb"></i><i class="pk"></i><i class="pd pa"></i>
       </div>`,
+  'dotabata': `<div class="art a7" aria-hidden="true">
+        <div class="ct"></div><i class="ck c1"></i><i class="ck c2"></i>
+        <span class="e e1">🍅</span><span class="e e2">🔥</span><span class="e e3">🍔</span><span class="tkt">🥗 🍲 🍔</span>
+      </div>`,
   'bomb-link': `<div class="art a6" aria-hidden="true"><div class="bc"><b>03:00</b><span><i></i><i></i><i></i></span></div></div>`,
 };

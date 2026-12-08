@@ -66,3 +66,15 @@
 .a6 .bc i:nth-child(1){background:#e5484d}.a6 .bc i:nth-child(2){background:#3b82f6;width:80%}.a6 .bc i:nth-child(3){background:#f5c518;background:linear-gradient(90deg,#f5c518 0 45%,transparent 45% 55%,#f5c518 55%)}
 .a6::after{content:"";position:absolute;right:16%;top:14%;width:14px;height:14px;border-radius:50%;background:#ffae2b;box-shadow:0 0 14px #ffae2b;animation:a6blink 1s steps(2) infinite}
 @keyframes a6blink{50%{opacity:.35}}
+/* ドタバタ料理店の箱絵 */
+.a7{background:repeating-conic-gradient(#f6ecdc 0 25%,#efe3cf 0 50%) 0 0/40px 40px}
+.a7 .ct{position:absolute;left:0;right:0;top:0;height:54px;background:linear-gradient(#d39a5f 85%,#a06a3d 0)}
+.a7 .ck{position:absolute;width:44px;height:44px;border-radius:50%;box-shadow:0 6px 0 #0003}
+.a7 .ck::before{content:"";position:absolute;left:4px;right:4px;top:-18px;height:24px;border-radius:12px 12px 4px 4px;background:#fff;box-shadow:0 0 0 2px #0001}
+.a7 .c1{left:22%;top:112px;background:#ff6b3d;animation:ckrun 1.6s ease-in-out infinite}
+.a7 .c2{right:24%;top:96px;background:#38a8ff;animation:ckrun 1.6s ease-in-out infinite reverse}
+.a7 .e{position:absolute;font-size:34px}
+.a7 .e1{left:14%;top:8px}.a7 .e2{left:46%;top:4px;font-size:40px;animation:flick .3s steps(2) infinite}.a7 .e3{right:12%;top:8px}
+.a7 .tkt{position:absolute;left:50%;bottom:14px;translate:-50% 0;background:#fff7ea;color:#2a1f2c;border-radius:10px;padding:4px 10px;font-size:20px;box-shadow:0 4px 0 #0004}
+@keyframes ckrun{50%{transform:translateX(26px) rotate(8deg)}}
+@keyframes flick{50%{transform:scale(1.15) rotate(-5deg)}}
