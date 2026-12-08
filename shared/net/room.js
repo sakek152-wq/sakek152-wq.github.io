@@ -67,8 +67,10 @@ export function makeRoomApi({ uid, fs, db }) {
     const seats = await fs.getDocs(seatsCol(code));
     const mine = seats.docs.some(s => s.id === uid);
     if (!mine && seats.size >= max) return { error: 'full' };
-    await fs.setDoc(seatRef(code, uid), { name, t: mine ? seats.docs.find(s => s.id === uid).data().t : Date.now(), seen: Date.now() });
-    return { room: await open(code, game) };
+    const prev = mine ? seats.docs.find(s => s.id === uid).data() : null;
+    // 居場所（at）は引き継ぐ（トップで「どのゲームにいるか」を見るため）
+    await fs.setDoc(seatRef(code, uid), { name, t: prev ? prev.t : Date.now(), seen: Date.now(), ...(prev && prev.at ? { at: prev.at } : {}) });
+    return { room: await open(code, game), prev };
   }
 
   async function open(code, game) {

@@ -35,14 +35,14 @@ function run() {
     .hubNext button{font:inherit;border:0;border-radius:10px;padding:8px 12px;background:#ff6b3d;color:#16120c;cursor:pointer}
     .hubNext .x{background:none;color:#14121b;padding:8px 6px}
     .hubBack[hidden]{display:none}
-    #inv{display:none!important}
+    #inv,#roomPill,#exitBtn,#lobbyCard .bigcode{display:none!important}
     .hubCover{position:fixed;inset:0;z-index:9998;display:grid;place-items:center;background:#14121bf2;color:#f4efe4;font:800 16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;text-align:center;padding:24px}
     .hubCover[hidden]{display:none}
     .hubCover a{display:inline-block;margin-top:12px;color:#14121b;background:#f4efe4;border-radius:12px;padding:10px 16px;text-decoration:none}`;
   document.head.appendChild(css);
   const back = document.createElement('button');
   back.className = 'hubBack'; back.type = 'button'; back.textContent = '← ゲーム一覧へ';
-  back.onclick = () => { location.href = '/'; };
+  back.onclick = () => quit();
   back.hidden = true;
   document.body.appendChild(back);
   // ボタンはゲームの「最初の画面」と「部屋の待ち画面」だけに出す（遊んでいる最中は操作の邪魔になるので出さない。
@@ -54,6 +54,29 @@ function run() {
   cover.innerHTML = `<div>${game.title}の部屋に入っています…</div>`;
   document.body.appendChild(cover);
   let entered = false;
+
+  /* 一時停止：どちらかが押すと2人とも止まる（ふたりの部屋の ctl で知らせ合う） */
+  let pz = null, ctl = null;
+  const quit = () => import('./hub-ctl.js').then(m => m.quitAll(game.id)).catch(() => { location.href = '/'; });
+  import('./ui/pause.js').then(m => {
+    pz = m.createPause({
+      onPause: () => { pz.show(''); ctl && ctl.sendCtl('pause', game.id).catch(() => {}); },
+      onResume: () => { pz.hide(); ctl && ctl.sendCtl('play', game.id).catch(() => {}); },
+      onQuit: quit,
+    });
+    pz.btn.classList.add('pill'); pz.btn.hidden = true;
+    tick();
+  });
+  import('./hub-ctl.js').then(m => {
+    ctl = m;
+    m.watchCtl((c, mine, d) => {
+      if (c.s === 'quit' && c.t > pageT) { location.href = '/'; return; }
+      // このゲームの合図で、いまのゲームが始まったあとのものだけ（前に遊んだときの一時停止は無視）
+      if (c.game !== game.id || !pz || (d.current && c.t < d.current.t)) return;
+      if (c.s === 'pause') { if (!pz.open) pz.show(mine ? '' : c.name || '相手'); }
+      else if (c.s === 'play') pz.hide();
+    });
+  });
   const shown = el => !!(el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
   const tick = () => {
     const inRoom = shown($('#lv')) || shown($('#st')) || shown($('#exitBtn'));
@@ -61,8 +84,27 @@ function run() {
     // ゲームの「退出」で最初の画面に戻ったら、そのままみんなの部屋へ
     if (entered && shown($('#mk')) && !inRoom) { location.href = '/'; return; }
     const hide = !shown($('#lv'));
-    if (back.hidden !== hide) back.hidden = hide;   // 変わったときだけ書く（監視が自分の変更に反応して止まらなくなるのを防ぐ）
-    document.querySelectorAll('a[href="../"], a[href="/"]').forEach(a => { a.setAttribute('href', '/'); a.title = 'ゲーム一覧へ'; a.setAttribute('aria-label', 'ゲーム一覧へ'); });
+    if (back.hidden !== hide) back.hidden = hide;
+    // 一時停止ボタン：ゲームが始まっている間だけ、ヘッダー（退出ボタンの場所）に出す
+    if (pz) {
+      const eb = $('#exitBtn');
+      if (eb && pz.btn.parentNode !== eb.parentNode) eb.after(pz.btn);
+      const playing = !!($('#roomPill') && !$('#roomPill').hidden && !shown($('#lobby')));
+      if (pz.btn.hidden === playing) pz.btn.hidden = !playing;
+    }
+    // 待ち画面：合言葉や招待の説明は出さない
+    const lc = $('#lobbyCard');
+    if (lc && lc.querySelector('.bigcode')) {
+      const h = lc.querySelector('h2'), p = lc.querySelector('h2 + p');
+      if (h && h.textContent !== 'はじめる準備') h.textContent = 'はじめる準備';
+      if (p && p.textContent !== '2人そろったら開始できます') p.textContent = '2人そろったら開始できます';
+    }   // 変わったときだけ書く（監視が自分の変更に反応して止まらなくなるのを防ぐ）
+    // ヘッダーの「←」：ゲーム中は一時停止の画面を出す（やめるかどうかはそこで選ぶ）。待ち画面では2人ともゲーム一覧へ
+    document.querySelectorAll('a[href="../"], a[href="/"]').forEach(a => {
+      if (a.dataset.hub) return;
+      a.dataset.hub = '1'; a.title = 'ゲーム一覧へ'; a.setAttribute('aria-label', 'ゲーム一覧へ');
+      a.addEventListener('click', e => { e.preventDefault(); if (pz && !pz.btn.hidden) pz.btn.click(); else quit(); }, true);
+    });
   };
   new MutationObserver(tick).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
   setInterval(tick, 800);

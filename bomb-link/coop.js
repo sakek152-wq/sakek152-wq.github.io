@@ -6,7 +6,9 @@
        ev … 演出用（ミスした／解除した）
        end… 結果（このときだけ、再挑戦用にシードを送る）
    ■ 切断：タイマーを止めて待つ → つながったら3秒数えて再開
-   ■ 再読み込み：両端末とも、進行状況（co）と爆弾の記録（シード＋操作の記録）を sessionStorage に保存しておき、続きから戻る */
+   ■ 再読み込み・アプリが落ちたとき：両端末とも、進行状況（co）と爆弾の記録（シード＋操作の記録）を localStorage に
+     保存しておき（6時間）、続きから戻る
+   ■ 一時停止：どちらかが押すと2人ともタイマーが止まる（ふたりの部屋の ctl で知らせ合う）。「やめる」で2人ともゲーム一覧へ */
 
 import { generateBomb, signatures } from './engine/gen.js';
 import { newState, apply, replay, score } from './engine/state.js';
@@ -15,11 +17,17 @@ import { MODULE_NAMES } from './engine/rules.js';
 import { createBombView } from './ui-bomb.js';
 import { MANUAL_TABS, manualHtml } from './manual.js';
 import { sound, buzz, strikeFx } from './fx.js';
+import { createPause } from '../shared/ui/pause.js';
+import { sendCtl, watchCtl } from '../shared/hub-ctl.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
-const ss = { get(k) { try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const SAVE_MS = 6 * 36e5;
+const ss = {
+  get(k) { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && Date.now() - (v.t || 0) < SAVE_MS ? v : null; } catch (e) { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify({ ...v, t: Date.now() })); } catch (e) {} },
+};
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export function startCoop(session, { hub, backToRoom }) {
@@ -36,7 +44,7 @@ export function startCoop(session, { hub, backToRoom }) {
   const recent = [];
   // 分析担当の端末が持つもの（中身は持たない）
   let info = null, aRemain = 0, aAt = 0, aRunning = false, aStrikes = 0, aSolved = new Set(), aLastSec = -1;
-  let mtab = 'start', partnerGone = false, recordedRound = -1;
+  let mtab = 'start', partnerGone = false, recordedRound = -1, userPaused = false;
 
   const isBomb = () => co && co.bombRole === me;
   const save = () => ss.set(KEY, { co, bomb: bomb && isBomb() ? { round: myRound, seed: bomb.seed, level: bomb.level, log: st.log, remain } : null });
@@ -136,10 +144,10 @@ export function startCoop(session, { hub, backToRoom }) {
       ? `<button class="big" data-a="go" type="button">この役割でスタート</button>
          <button class="ghost" data-a="swap" type="button">役割を入れかえる</button>
          <button class="ghost" data-a="random" type="button">ランダムに決める</button>
-         <button class="ghost" data-a="room" type="button">部屋へもどる</button>`
-      : `<p class="waiting">${nm(0)}さん（ホスト）が役割を決めて、スタートします</p>
+         <button class="ghost" data-a="room" type="button">やめて、ゲーム一覧へ</button>`
+      : `<p class="waiting">${nm(0)}が役割を決めて、スタートします</p>
          <button class="ghost" data-a="swap" type="button">役割の入れかえをお願いする</button>
-         <button class="ghost" data-a="room" type="button">部屋へもどる</button>`;
+         <button class="ghost" data-a="room" type="button">やめて、ゲーム一覧へ</button>`;
   }
   $('#rolesBtns').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; sound.unlock(); b.dataset.a === 'room' ? leave() : ask(b.dataset.a); };
 
@@ -204,7 +212,7 @@ export function startCoop(session, { hub, backToRoom }) {
   }
   function pauseTimer() { if (running) paused = true; aRunning = false; }
   function resumeIfPlaying() {
-    if (!co || co.phase !== 'play') return;
+    if (!co || co.phase !== 'play' || userPaused) return;
     if (isBomb() && bomb && running && paused) {
       sendInfo(); sendTick(); send({ k: 'resume' });
       countdown(() => { paused = false; lastFrame = performance.now(); sendTick(); });
@@ -327,8 +335,8 @@ export function startCoop(session, { hub, backToRoom }) {
     const host = session.isHost;
     const btn = (a, label, big) => `<button class="${big ? 'big' : 'ghost'}" data-a="${a}" type="button">${label}</button>`;
     $('#rBtns').innerHTML = pairLine + (r.win
-      ? btn('next', `次の爆弾へ（爆弾 #${co.level + 1}）`, true) + btn('swapnext', '役割を交代して次へ') + btn('room', '部屋へもどる')
-      : btn('retry', '同じ爆弾にもう一度', true) + btn('restart', '最初から（爆弾 #1）') + btn('swaprestart', '役割を交代して最初から') + btn('room', '部屋へもどる'))
+      ? btn('next', `次の爆弾へ（爆弾 #${co.level + 1}）`, true) + btn('swapnext', '役割を交代して次へ') + btn('room', 'やめて、ゲーム一覧へ')
+      : btn('retry', '同じ爆弾にもう一度', true) + btn('restart', '最初から（爆弾 #1）') + btn('swaprestart', '役割を交代して最初から') + btn('room', 'やめて、ゲーム一覧へ'))
       + (host ? '' : '<p class="pair">ボタンを押すと、ホストに伝わって始まります</p>');
     $('#result').hidden = false;
   }
@@ -341,14 +349,31 @@ export function startCoop(session, { hub, backToRoom }) {
 
   /* ---------- 退出 ---------- */
   function partnerLeft() {
-    partnerGone = true; stopAll();
-    $('#netTitle').textContent = '相手が部屋にもどりました';
-    $('#netText').textContent = 'このゲームを終わります。';
+    partnerGone = true; stopAll(); pz.hide(); ss.set(KEY, null);
+    $('#netTitle').textContent = `${names[1 - me] || '相手'}がやめました`;
+    $('#netText').textContent = 'ゲーム一覧へ戻ります…';
     $('#netOv').hidden = false;
+    setTimeout(() => { location.href = '/'; }, 1600);
   }
   function leave() { stopAll(); ss.set(KEY, null); backToRoom(); }
   $('#netQuit').onclick = leave;
-  $('#quitBtn').onclick = () => { if (confirm('ゲームをやめて、部屋へもどりますか？')) leave(); };
+  /* 一時停止：✕ のボタンを一時停止にする */
+  const pz = createPause({
+    onPause: () => { doPause(''); sendCtl('pause', 'bomb-link').catch(() => {}); },
+    onResume: () => { doResume(); sendCtl('play', 'bomb-link').catch(() => {}); },
+    onQuit: leave,
+  });
+  $('#quitBtn').innerHTML = pz.btn.icon; $('#quitBtn').setAttribute('aria-label', '一時停止');
+  $('#quitBtn').onclick = () => pz.btn.click();
+  function doPause(who) { userPaused = true; pauseTimer(); if (isBomb()) sendTick(); pz.show(who); }
+  function doResume() { if (!userPaused) return; userPaused = false; pz.hide(); resumeIfPlaying(); }
+  const t0 = Date.now();
+  watchCtl((c, mine, d) => {
+    if (c.s === 'quit' && c.t > t0) { if (!partnerGone) partnerLeft(); return; }
+    if (c.game !== 'bomb-link' || (d.current && c.t < d.current.t)) return;
+    if (c.s === 'pause' && !pz.open) doPause(mine ? '' : c.name || names[1 - me]);
+    else if (c.s === 'play') doResume();
+  });
 
   /* ---------- 開始 ---------- */
   if (session.isHost) { send({ k: 'start' }); if (!co) co = freshCo(); }

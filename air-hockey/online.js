@@ -132,6 +132,9 @@ export function createNet(session, { getState, setState, onEvent, onStatus }) {
     onStatus('resynced');
   }
 
+  // アプリが落ちて戻ってきた側：相手に「試合を持っていない」と知らせて、相手の状態を送ってもらう
+  if (session.resumed) setTimeout(sendHi, 0);
+
   peer && session.onState(st => {
     if (st === 'stalled' || st === 'connecting') { if (!reconnecting) { reconnecting = true; onStatus('stalled'); } }
     if (st === 'open' && reconnecting) sendHi();

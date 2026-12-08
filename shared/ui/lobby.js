@@ -75,6 +75,16 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
     const link = location.origin + location.pathname + '#' + room.code;
     const st = !room.other ? 'wait' : peer && peer.state === 'open' ? 'open' : 'conn';
     const ms = peer && peer.state === 'open' && peer.samples ? Math.round(peer.rtt) : null;
+    if (hubCode) {
+      // トップから来たとき：部屋コードや席の一覧は出さず、相手とつながるのを待つだけ
+      const on = room.other && room.other.name;
+      el.innerHTML = `<div class="card lb"><h2>${esc(title)}</h2>
+        <p class="net ${st}">${st === 'wait' ? '相手を待っています…' : st === 'conn' ? `${esc(on || '相手')}とつないでいます…` : `${esc(on || '相手')}とつながりました。まもなく始まります`}</p>
+        <button class="ghost" id="lbLeave" type="button">← ゲーム一覧へ</button>
+        <p class="err" role="status">${esc(msg)}</p></div>`;
+      el.querySelector('#lbLeave').onclick = () => leave(true);
+      return;
+    }
     el.innerHTML = `<div class="card lb">
       <h2>${esc(title)}</h2>
       <div class="code"><small>部屋コード</small><b>${esc(room.code)}</b></div>
@@ -149,12 +159,15 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
       netSim: testing && testing.netSim,
       onState: s => {
         // みんなの部屋から来たときは、つながったらホストが自動で始める
-        if (hubCode && s === 'open' && !session && room && room.isHost) { setTimeout(() => { if (!session && peer && peer.state === 'open') begin(); }, 600); }
+        // （相手がまだゲームを続けていれば、相手から 'hi' が届くので、そちらに合わせて続きから始める）
+        if (hubCode && s === 'open' && !session && room && room.isHost) { setTimeout(() => { if (!session && peer && peer.state === 'open') begin(); }, 1200); }
         if (!session) renderRoom();
         stateHandler && stateHandler(s);
       },
       onMessage: (m, ch) => {
         if (!session && m.k === 'start') { pendingStart = m; begin(); return; }
+        // アプリが落ちて戻ってきたとき：相手はまだ遊んでいる → 続きから
+        if (!session && hubCode && m.k === 'hi') { pendingStart = m; begin(true); return; }
         msgHandler && msgHandler(m, ch);
       },
     });
@@ -162,12 +175,12 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
     const tick = setInterval(() => { if (!peer || session) { clearInterval(tick); return; } if (peer.state === 'open') renderRoom(); }, 1500);
   }
 
-  function begin() {
+  function begin(resumed) {
     if (session) return;
     const mine = (room.seats.find(s => s.uid === room.uid) || {}).name, theirs = room.other && room.other.name;
     const names = room.isHost ? [mine || 'ホスト', theirs || 'ゲスト'] : [theirs || 'ホスト', mine || 'ゲスト'];
     session = {
-      me: room.isHost ? 0 : 1, isHost: room.isHost, names, code: room.code, peer,
+      me: room.isHost ? 0 : 1, isHost: room.isHost, names, code: room.code, peer, resumed: !!resumed,
       sendFast: o => peer && peer.sendFast(o),
       sendSure: o => peer && peer.sendSure(o),
       onMessage: fn => { msgHandler = fn; if (pendingStart) { const m = pendingStart; pendingStart = null; fn(m, 'sure'); } },
@@ -183,8 +196,10 @@ export function createLobby({ game, title = 'オンライン対戦', mount = doc
     try { peer && peer.sendSure({ k: 'bye' }); } catch (e) {}
     if (hubCode) {
       // みんなの部屋の席は残したまま戻る
+      // やめる：相手にも知らせて、2人ともゲーム一覧へ
       const p = peer; peer = null; session = null; room && room.close && room.close(); room = null;
-      setTimeout(() => { try { p && p.close(); } catch (e) {} location.href = '/'; }, 200);
+      const told = import('../hub-ctl.js').then(m => m.sendCtl('quit', game)).catch(() => {});
+      Promise.race([told, new Promise(r => setTimeout(r, 1500))]).then(() => { try { p && p.close(); } catch (e) {} location.href = '/'; });
       return;
     }
     const r = room; room = null; session = null; msgHandler = null; stateHandler = null;

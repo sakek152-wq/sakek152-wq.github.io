@@ -24,6 +24,8 @@ h1{font:400 clamp(22px,6vw,30px)/1.1 "Dela Gothic One",system-ui,sans-serif;marg
 .pal.bad span::before{background:#e5484d}
 .pal button{flex:none;font-weight:800;font-size:14px;padding:8px 14px;border-radius:10px;background:var(--ink);color:var(--bg)}
 .pal.go button{background:var(--hot);color:#16120c}
+.pal .two{display:flex;gap:6px;flex:none}
+.pal.go button.sub{background:#14121b;color:var(--ink);box-shadow:0 0 0 1px var(--line)}
 
 /* ゲーム一覧：スマホは2列、広い画面は3列 */
 .grid{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}

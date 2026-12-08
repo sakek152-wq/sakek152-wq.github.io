@@ -143,8 +143,8 @@ function pause(fromRemote) {
   mode = 'paused'; loop.pause(); pads.reset();
   if (net && !fromRemote) net.sendPause();
   $('#restartBtn').hidden = !!net;
-  $('#pauseNote').hidden = !fromRemote; $('#pauseNote').textContent = '相手が一時停止しました';
-  $('#quitBtn').textContent = net ? (lobby.hub ? 'ゲーム一覧へ' : '対戦をやめる') : 'メニューへ';
+  $('#pauseNote').hidden = !fromRemote; $('#pauseNote').textContent = `${(session && session.names[1 - session.me]) || '相手'}が一時停止しました`;
+  $('#quitBtn').textContent = net ? (lobby.hub ? 'やめて、ゲーム一覧へ' : '対戦をやめる') : 'メニューへ';
   $('#pauseMenu').hidden = false; $('#pauseBtn').hidden = true;
   releaseWake();
 }
@@ -159,7 +159,8 @@ function resume(fromRemote) {
   loop.resume(); requestWake();
 }
 function toMenu() {
-  if (lobby.hub) { if (session) leaveOnline(); else location.href = '/'; return; }   // みんなの部屋から来たときは部屋へ戻る
+  // トップから来たとき：やめると相手にも知らせて、2人ともゲーム一覧へ
+  if (lobby.hub) { if (session) leaveOnline(); else import('../shared/hub-ctl.js').then(m => m.quitAll('air-hockey')); return; }   // みんなの部屋から来たときは部屋へ戻る
   leaveOnline();
   mode = 'menu'; loop.pause(); pads.reset(); releaseWake();
   hideSheets(); $('#pauseBtn').hidden = true;
@@ -180,7 +181,7 @@ const lobby = createLobby({
       onStatus: onNetStatus,
     });
     showBadge();
-    if (s.isHost) net.hostStart();
+    if (s.isHost && !s.resumed) net.hostStart();   // 落ちて戻ってきたとき（resumed）は、相手の試合の続きから
   },
 });
 
@@ -213,8 +214,9 @@ function onNetStatus(st) {
       clearTimeout(stallTimer);
       $('#pauseMenu').hidden = true; $('#overMenu').hidden = true; $('#pauseBtn').hidden = true;
       loop.pause();
-      $('#netTitle').textContent = '相手が退出しました';
-      $('#netText').textContent = '対戦を終了します。';
+      $('#netTitle').textContent = lobby.hub ? `${(session && session.names[1 - session.me]) || '相手'}がやめました` : '相手が退出しました';
+      $('#netText').textContent = lobby.hub ? 'ゲーム一覧へ戻ります…' : '対戦を終了します。';
+      if (lobby.hub) setTimeout(() => { location.href = '/'; }, 1600);
       $('#netQuit').textContent = lobby.hub ? 'ゲーム一覧へ' : 'メニューへ';
       $('#netOverlay').hidden = false;
       break;
@@ -286,6 +288,9 @@ loop.start(); loop.pause();   // メニューの裏で盤面を表示してお�
     mode = 'lobby'; hideSheets(); loop.pause();
     $('#menuBtn').textContent = 'ゲーム一覧へ'; $('#quitBtn').textContent = 'ゲーム一覧へ';
     lobby.joinHub(hub);
+    // 相手が「やめる」を選んだら、こちらもゲーム一覧へ
+    const t0 = Date.now();
+    import('../shared/hub-ctl.js').then(m => m.watchCtl(c => { if (c.s === 'quit' && c.t > t0) location.href = '/'; }));
   } else if (TESTING) {
     // 動作試験用（?mocknet）だけは、ここから直接対戦できる
     if (/^[A-HJ-NP-Z]{4}$/.test(hc)) openOnline(hc);

@@ -17,6 +17,16 @@ const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return
 const FRESH = 45e3, BEAT = 15e3, OLD_SEAT = 3 * 864e5, RECENT_PICK = 60 * 6e4;
 
 let room = null, firstCurrent, leaving = false, state = 'conn';
+let prevAt = null;   // 前に開いていたとき、どのゲームにいたか（アプリが落ちたときに続きへ戻るため）
+const RESUME_MS = 6 * 36e5;
+const quitAfter = (d, cur) => d.ctl && d.ctl.s === 'quit' && cur && d.ctl.t >= cur.t;
+// 自分が途中で抜けた（落ちた）ゲーム：まだ終わっていなければ、その current を返す
+function myResume() {
+  const d = room && room.data || {}, cur = d.current;
+  if (!prevAt || !cur || cur.game !== prevAt || !byId(cur.game)) return null;
+  if (quitAfter(d, cur) || Date.now() - cur.t > RESUME_MS) return null;
+  return cur;
+}
 
 function toast(t) {
   const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d);
@@ -47,8 +57,18 @@ function renderPal() {
   if (state === 'err') { el.className = 'pal bad'; el.innerHTML = '<span>オンラインにつながりませんでした</span><button type="button" id="retry">もう一度</button>'; $('#retry').onclick = start; return; }
   const o = room.other, d = room.data || {}, cur = d.current && byId(d.current.game) ? d.current : null;
   // 相手がいまゲーム中（at にゲームの id）：そのゲームへ合流できる
-  const inGame = o && o.at && o.at !== 'home' && byId(o.at) && Date.now() - (o.seen || 0) < RECENT_PICK ? byId(o.at) : null;
-  if (o && fresh(o) && (o.at === 'home' || !o.at)) {
+  const inGame = o && o.at && o.at !== 'home' && byId(o.at) && Date.now() - (o.seen || 0) < RECENT_PICK && !quitAfter(d, cur) ? byId(o.at) : null;
+  const mine = myResume();
+  if (mine) {
+    const g = byId(mine.game);
+    el.className = 'pal go'; el.innerHTML = `<span>「${esc(g.title)}」の途中です</span><div class="two"><button type="button" id="cont">つづける</button><button type="button" id="stop" class="sub">やめる</button></div>`;
+    $('#cont').onclick = () => { prevAt = null; go(mine); };
+    $('#stop').onclick = () => {
+      prevAt = null;
+      room.update({ ctl: { s: 'quit', by: room.uid, name: ls.get('tdName') || '', game: mine.game, t: Date.now() } }).catch(() => {});
+      renderPal();
+    };
+  } else if (o && fresh(o) && (o.at === 'home' || !o.at)) {
     el.className = 'pal on'; el.innerHTML = `<span><b>${esc(o.name)}</b> がいます</span>`;
   } else if (inGame) {
     const c = cur && cur.game === inGame.id ? cur : null;
@@ -90,6 +110,7 @@ async function start() {
     const api = makeRoomApi(await connectFirebase());
     const r = await api.ensure({ code: CODE, game: 'hub', name });
     if (r.error) throw new Error(r.error);
+    prevAt = r.prev && r.prev.at && r.prev.at !== 'home' ? r.prev.at : null;
     enter(r.room);
   } catch (e) { state = 'err'; renderPal(); }
 }
