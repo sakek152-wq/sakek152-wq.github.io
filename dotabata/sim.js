@@ -164,8 +164,10 @@ export function facing(world, x, y, dx, dy, t) {
   for (const [ax, ay] of cand) if (isSolid(tileAt(world, ax, ay))) return { x: ax, y: ay };
   return null;
 }
-/* 狙う台を選ぶ：手が届き、だいたい向いている方向にある台のうち、
-   「使える台」→「近い・正面」の順に選ぶ。前に選んだ台は少し有利（狙いがチラチラ変わらない）
+/* 狙う台を選ぶ：向いている方向をいちばん大事にする（自分が狙った台を勝手に変えない）。
+   ・手が届き、向きから60度以内の台だけが候補
+   ・向きにいちばん合う台を選ぶ。距離は少しだけ見る
+   ・「使える台か」と「前に選んだ台か」は、ほぼ同じくらいの台どうしで迷ったときだけ効く
    useful(x, y) → その台でいま何かできるか */
 const NOUSE = new Set(['#', 'x']);
 export function pickTarget(world, ch, prev, useful) {
@@ -175,14 +177,13 @@ export function pickTarget(world, ch, prev, useful) {
     const t = tileAt(world, xx, yy);
     if (!isSolid(t) || NOUSE.has(t)) continue;
     const d = cellDist(ch.x, ch.y, xx, yy);
-    const isPrev = prev && prev.x === xx && prev.y === yy;
-    if (d > REACH + (isPrev ? 0.12 : 0)) continue;
+    if (d > REACH) continue;
     const vx = xx + 0.5 - ch.x, vy = yy + 0.5 - ch.y, vm = Math.hypot(vx, vy) || 1;
     const dot = (vx * ch.dx + vy * ch.dy) / vm;
-    if (dot < (isPrev ? 0.05 : 0.25)) continue;
-    let sc = d + (1 - dot) * 0.6;
-    if (useful && useful(xx, yy)) sc -= 0.5;
-    if (isPrev) sc -= 0.22;
+    if (dot < 0.5) continue;
+    let sc = (1 - dot) * 2 + d * 0.6;
+    if (prev && prev.x === xx && prev.y === yy) sc -= 0.06;
+    if (useful && useful(xx, yy)) sc -= 0.04;
     if (sc < bs) { bs = sc; best = { x: xx, y: yy }; }
   }
   return best;

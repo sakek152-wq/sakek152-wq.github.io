@@ -67,14 +67,14 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #stick .base.on{background:#ffffff99}
 #stick .knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#f1e4d1);box-shadow:0 5px 0 #c9a77e,0 8px 14px #0003}
 #btns{position:relative;width:230px;touch-action:none}
-.act{position:absolute;display:grid;place-items:center;align-content:center;gap:0;border-radius:50%;touch-action:none;transition:filter .15s,opacity .15s,scale .15s}
+.act{position:absolute;display:grid;place-items:center;align-content:center;gap:0;border-radius:50%;touch-action:none;transition:filter .15s,opacity .15s}
 .act svg{width:46%;height:auto;pointer-events:none}
 .act b{font:400 15px/1.1 "Dela Gothic One",sans-serif;color:#fff;text-shadow:0 2px 0 #0004;pointer-events:none;white-space:nowrap}
 .act.a{width:112px;height:112px;right:6px;top:10px;background:radial-gradient(circle at 38% 30%,#ffb07a,#ff6b3d 70%);box-shadow:0 8px 0 #c2410c,0 12px 18px #a0602a55}
 .act.b{width:84px;height:84px;right:126px;top:46px;background:radial-gradient(circle at 38% 30%,#8fd0ff,#2f9bff 70%);box-shadow:0 7px 0 #1b62a8,0 10px 16px #a0602a55}
 .act.on{translate:0 6px;box-shadow:0 2px 0 #c2410c,0 4px 8px #0003;filter:brightness(1.06)}
 .act.b.on{box-shadow:0 1px 0 #1b62a8}
-.act.off{filter:grayscale(.9) brightness(1.05);opacity:.55;scale:.94}
+.act.off{filter:grayscale(.9) brightness(1.05);opacity:.55}
 .act.a.warn{background:radial-gradient(circle at 38% 30%,#ffd27a,#f0a020 70%)}
 
 @media (orientation:landscape){
