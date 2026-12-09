@@ -23,6 +23,7 @@ const RUSH = [38, 68];            // ラッシュの時刻（秒）：90秒の�
 // 長さを変えたときのラッシュの時刻（90秒は元のまま）
 const rushTimes = dur => dur <= 90 ? RUSH : dur <= 120 ? [45, 88] : [50, 100, 148];
 const THROW_SPEED = 9, THROW_MAX = 7;   // 投げた物の速さ（マス/秒）と、届く距離（マス）
+const THROW_OVER = 1.5;   // 投げてからこの距離までは、高く飛んでいるので台（カウンター・箱など）を飛び越える。壁（x）は越えない
 
 /* 難しさ：「ふつう」は元のルールのまま（すべて 1 倍）。ほかは時間の長さだけを変える
    life 注文の期限 ／ every 注文の間隔 ／ burn 焦げるまで ／ ignite 火が出るまで ／ rush ラッシュで来る数 */
@@ -169,7 +170,7 @@ export function facing(world, x, y, dx, dy, t) {
    ・向きにいちばん合う台を選ぶ。距離は少しだけ見る
    ・「使える台か」と「前に選んだ台か」は、ほぼ同じくらいの台どうしで迷ったときだけ効く
    useful(x, y) → その台でいま何かできるか */
-const NOUSE = new Set(['#', 'x']);
+const NOUSE = new Set(['x']);   // x は壁。# はカウンター（狙える）
 export function pickTarget(world, ch, prev, useful) {
   const cx = Math.floor(ch.x), cy = Math.floor(ch.y);
   let best = null, bs = 1e9;
@@ -272,6 +273,7 @@ function stepFly(w, dt, chefs) {
       const to = P[pt === 'a' ? 'b' : 'a']; f.x = to.x; f.y = to.y; f.warp = pt === 'a' ? 'b' : 'a'; w.seq++; emit(w, { k: 'warp', x: tx, y: ty }); continue;
     }
     if (pt !== 'a' && pt !== 'b') f.warp = null;
+    if (isSolid(pt) && f.d < THROW_OVER && pt !== 'x') continue;   // 近くの台は飛び越える（壁 x は越えない）
     if (isSolid(pt)) {
       w.fly = w.fly.filter(x => x !== f);
       const c = w.cells[ty * w.L.w + tx];
@@ -402,9 +404,14 @@ function stepBelts(w) {
   for (const [i, j] of moves) {
     const c = w.cells[i], d = w.cells[j]; if (!c.item) continue;
     if (d.t === 'W') {   // 提供口へ流れ着いた
-      const it = c.item; if (it.k !== 'plate' || !it.c.length) continue;
-      const o = w.orders.find(o => plateMatches(it, o.r));
-      if (!o) continue;   // 注文にない皿は、ベルトの端で止まる
+      const it = c.item, X = j % w.L.w, Y = Math.floor(j / w.L.w);
+      const o = it.k === 'plate' && it.c.length ? w.orders.find(o => plateMatches(it, o.r)) : null;
+      if (!o) {   // 注文にない物は捨てる（フライパン・なべは中身だけ捨てて、ベルトの端に残す。消火器は残す）
+        if (it.k === 'ext') continue;
+        if (it.k === 'pan' || it.k === 'pot') { if (!it.c.length) continue; it.c = []; it.p = it.b = it.f = 0; }
+        else { c.item = null; c.prog = 0; }
+        w.seq++; emit(w, { k: 'trash', who: -1, x: X, y: Y }); continue;
+      }
       w.orders = w.orders.filter(x => x !== o); w.served++; w.money = (w.money || 0) + RECIPES[o.r].price; (w.sold || (w.sold = [])).push(o.r); c.item = null; c.prog = 0;
       w.seq++; emit(w, { k: 'serve', who: -1, x: j % w.L.w, y: Math.floor(j / w.L.w), r: o.r, price: RECIPES[o.r].price }); continue;
     }

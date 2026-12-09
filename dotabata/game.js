@@ -19,7 +19,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
 // このゲームのバージョン（更新のたびに上げる。version.json と同じにする）
-const BUILD = '20261209-6';
+const BUILD = '20261209-7';
 const Q = new URLSearchParams(location.search);
 const HUB = (Q.get('hub') || '').toUpperCase();
 const SOLO = Q.has('solo');
@@ -284,7 +284,8 @@ function effects() {
     const at = i => ({ x: (i % world.L.w) + 0.5, y: Math.floor(i / world.L.w) + 0.3 });
     switch (e.k) {
       case 'take': if (e.who === me) sound.take(); break;
-      case 'put': case 'plate': case 'trash': if (e.who === me) sound.put(); break;
+      case 'put': case 'plate': if (e.who === me) sound.put(); break;
+      case 'trash': if (e.who === me) sound.put(); else if (e.who === -1 && e.x != null) { sound.put(); R.float(e.x + 0.5, e.y + 0.3, 'すてた', '#d8c8b8'); } break;
       case 'cut': sound.cut(); R.burst(e.x + 0.5, e.y + 0.4); break;
       case 'serve': sound.serve(); buzz(30); R.float(e.x + 0.5, e.y + 0.3, `+${yen(e.price || 0)}`, '#ffd34d'); R.burst(e.x + 0.5, e.y + 0.4); flyDish(e.r, e.x + 0.5, e.y + 0.5); comboHit(); break;
       case 'wrong': sound.wrong(); R.float(e.x + 0.5, e.y + 0.3, 'ちがう！', '#ff6262'); if (e.who === me) buzz([40, 40, 40]); break;
