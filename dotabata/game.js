@@ -19,7 +19,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
 // このゲームのバージョン（更新のたびに上げる。version.json と同じにする）
-const BUILD = '20261210-2';
+const BUILD = '20261210-3';
 const Q = new URLSearchParams(location.search);
 const HUB = (Q.get('hub') || '').toUpperCase();
 const SOLO = Q.has('solo');
@@ -455,14 +455,12 @@ $('#rBtns').onclick = e => {
   if (!isHost) { session.sendSure({ k: 'req', a }); b.textContent = '伝えました…'; return; }
   if (a === 'again') startMap(world.map, world.diff, false, world.dur || 90); else { idle(); showMenu(); sendWorld(true); }
 };
-/* 2人それぞれの活躍と MVP */
+/* 2人それぞれの活躍（MVP は出さない） */
 function mvpHtml() {
   const S = world.st; if (!S || !(session || SOLO)) return '';
-  const pts = s => s.money / 100 + s.cut * 2 + s.pass * 3 + s.fire * 5;
-  const p = [pts(S[0]), pts(S[1])], mv = p[0] === p[1] ? -1 : p[0] > p[1] ? 0 : 1;
   const row = (lab, f) => `<tr><th>${lab}</th>${[0, 1].map(k => `<td>${f(S[k])}</td>`).join('')}</tr>`;
   const nm = k => esc(names[k] || (k ? '相手' : 'あなた'));
-  return `<table class="mvp"><tr><th></th>${[0, 1].map(k => `<td class="${mv === k || mv < 0 ? 'top' : ''}">${mv === k ? '<span class="crown">👑 MVP</span>' : mv < 0 && p[0] > 0 ? '<span class="crown">👑 2人ともMVP</span>' : ''}<b>${nm(k)}</b></td>`).join('')}</tr>`
+  return `<table class="mvp"><tr><th></th>${[0, 1].map(k => `<td><b>${nm(k)}</b></td>`).join('')}</tr>`
     + row('出した', s => `${s.n}品<small>${yen(s.money)}</small>`) + row('切った', s => `${s.cut}回`) + row('投げて渡した', s => `${s.pass}回`) + row('消火', s => `${s.fire}回`) + '</table>';
 }
 function quit() {
