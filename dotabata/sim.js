@@ -275,23 +275,35 @@ export function predictThrow(w, who, x, y, dx, dy, chefs) {
     if (pt !== 'a' && pt !== 'b') f.warp = null;
     if (isSolid(pt) && f.d < THROW_OVER && pt !== 'x') continue;
     if (isSolid(pt)) {
-      const c = w.cells[ty * w.L.w + tx];
+      const c = inMap(w, tx, ty) ? w.cells[ty * w.L.w + tx] : null;
       if (c && !c.fire) {
         if (c.t === 'X') return { pts, x: tx + 0.5, y: ty + 0.5, k: 'trash' };
         if (!c.item && !['S', 'P', 'D', 'W'].includes(c.t)) return { pts, x: tx + 0.5, y: ty + 0.5, k: 'land' };
         if (c.item) { const r = combine(JSON.parse(JSON.stringify(it)), JSON.parse(JSON.stringify(c.item))); if (r && r.hand === null) return { pts, x: tx + 0.5, y: ty + 0.5, k: 'land' }; }
       }
-      let fx = px, fy = py; if (isSolid(tileAt(w, Math.floor(fx), Math.floor(fy)))) { fx = Math.floor(px) + 0.5; fy = Math.floor(py) + 0.5; }
-      pts.push({ x: fx, y: fy }); return { pts, x: fx, y: fy, k: 'floor' };
+      const sp = floorSpot(w, px, py);
+      pts.push(sp); return { pts, x: sp.x, y: sp.y, k: 'floor' };
     }
     if (f.d >= THROW_MAX) { pts.push({ x: f.x, y: f.y }); return { pts, x: f.x, y: f.y, k: 'floor' }; }
   }
   return null;
 }
+const inMap = (w, x, y) => x >= 0 && y >= 0 && x < w.L.w && y < w.L.h;
+// 床に落ちる位置：台や壁の上だったら、いちばん近い床のマスへ
+function floorSpot(w, x, y) {
+  if (!isSolid(tileAt(w, Math.floor(x), Math.floor(y)))) return { x, y };
+  let best = null, bd = 1e9;
+  const cx = Math.floor(x), cy = Math.floor(y);
+  for (let yy = cy - 2; yy <= cy + 2; yy++) for (let xx = cx - 2; xx <= cx + 2; xx++) {
+    const t = tileAt(w, xx, yy); if (isSolid(t) || t === 'a' || t === 'b') continue;
+    const px = Math.max(xx + 0.3, Math.min(x, xx + 0.7)), py = Math.max(yy + 0.3, Math.min(y, yy + 0.7));
+    const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = { x: px, y: py }; }
+  }
+  return best || { x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 };
+}
 function dropFloor(w, it, x, y) {
-  // 壁や台の中に落ちないよう、床のマスの中に収める
-  let fx = x, fy = y;
-  if (isSolid(tileAt(w, Math.floor(fx), Math.floor(fy)))) { fx = Math.floor(x) + 0.5; fy = Math.floor(y) + 0.5; }
+  // 壁や台の中に落ちないよう、近くの床に収める
+  const sp = floorSpot(w, x, y), fx = sp.x, fy = sp.y;
   (w.floor || (w.floor = [])).push({ it, x: fx, y: fy });
   if (w.floor.length > 12) w.floor.shift();
   w.seq++; emit(w, { k: 'drop', x: Math.floor(fx), y: Math.floor(fy) });
@@ -313,7 +325,7 @@ function stepFly(w, dt, chefs) {
     if (isSolid(pt) && f.d < THROW_OVER && pt !== 'x') continue;   // 近くの台は飛び越える（壁 x は越えない）
     if (isSolid(pt)) {
       w.fly = w.fly.filter(x => x !== f);
-      const c = w.cells[ty * w.L.w + tx];
+      const c = inMap(w, tx, ty) ? w.cells[ty * w.L.w + tx] : null;   // マップの外は壁（反対側の端の台に出てこないように）
       if (c && !c.fire) {
         if (c.t === 'X') { w.seq++; emit(w, { k: 'trash', who: f.who, x: tx, y: ty }); continue; }
         if (!c.item && !['S', 'P', 'D', 'W'].includes(c.t)) { c.item = f.it; c.prog = 0; w.seq++; emit(w, { k: 'land', x: tx, y: ty }); continue; }

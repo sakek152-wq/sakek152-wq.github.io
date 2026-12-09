@@ -7,11 +7,11 @@
 html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   background:radial-gradient(120% 70% at 50% 0%,#fff1d8,#f9dcb0 55%,#efc28a)}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
-#app{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;padding:calc(var(--sat) + 6px) calc(var(--sar) + 10px) 0 calc(var(--sal) + 10px)}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:minmax(0,1fr);padding:calc(var(--sat) + 6px) calc(var(--sar) + 10px) 0 calc(var(--sal) + 10px)}
 
 /* ---------- 上：時間・提供数・注文・案内 ---------- */
-#hud{display:grid;gap:7px;padding-bottom:6px;z-index:2}
-#hud .row{display:flex;align-items:center;gap:8px}
+#hud{display:grid;gap:7px;padding-bottom:6px;z-index:2;min-width:0}
+#hud .row{display:flex;align-items:center;gap:8px;position:relative;min-width:0}
 #hud .sp{flex:1}
 .timer{--p:1;width:56px;height:56px;border-radius:50%;flex:none;display:grid;place-items:center;
   background:conic-gradient(var(--tc,var(--ok)) calc(var(--p)*360deg),#ffffff80 0);box-shadow:0 4px 0 #d9a46a,0 6px 12px #a0602a33}
@@ -81,7 +81,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .act.a.warn{background:radial-gradient(circle at 38% 30%,#ffd27a,#f0a020 70%)}
 
 @media (orientation:landscape){
-  #app{grid-template-rows:auto 1fr;grid-template-columns:200px 1fr 200px;padding:calc(var(--sat) + 4px) calc(var(--sar) + 8px) var(--sab) calc(var(--sal) + 8px)}
+  #app{grid-template-rows:auto 1fr;grid-template-columns:200px minmax(0,1fr) 200px;padding:calc(var(--sat) + 4px) calc(var(--sar) + 8px) var(--sab) calc(var(--sal) + 8px)}
   #hud{grid-column:1/4;grid-template-columns:auto 1fr;align-items:start}
   #hud .row{grid-row:1/3}
   .orders{min-height:0}
@@ -215,7 +215,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 @keyframes starin{from{scale:0;rotate:-90deg}}
 
 /* ---------- 演出 ---------- */
-.combo{font:400 16px/1 "Dela Gothic One",sans-serif;color:#fff;background:linear-gradient(#ff8a45,#ff4d6d);padding:8px 12px;border-radius:12px;rotate:-6deg;box-shadow:0 4px 0 #a2273f;white-space:nowrap}
+.combo{position:absolute;left:62px;top:calc(100% - 4px);z-index:4;pointer-events:none;font:400 16px/1 "Dela Gothic One",sans-serif;color:#fff;background:linear-gradient(#ff8a45,#ff4d6d);padding:8px 12px;border-radius:12px;rotate:-6deg;box-shadow:0 4px 0 #a2273f;white-space:nowrap}
 .combo[hidden]{display:none}
 .combo.pop{animation:combo .5s cubic-bezier(.3,1.8,.5,1)}
 .combo.fade{opacity:.35;transition:opacity .6s}
