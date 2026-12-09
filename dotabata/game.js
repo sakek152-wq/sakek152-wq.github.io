@@ -7,7 +7,7 @@
 import { createLoop } from '../shared/game/loop.js';
 import { createLobby } from '../shared/ui/lobby.js';
 import { createPause } from '../shared/ui/pause.js';
-import { createWorld, step, grab, throwItem, THROWABLE, moveChef, facing, isSolid, tileAt, pack, unpack, remain, DUR, DURS, DIFF } from './sim.js';
+import { createWorld, step, grab, throwItem, predictThrow, THROWABLE, moveChef, facing, isSolid, tileAt, pack, unpack, remain, DUR, DURS, DIFF } from './sim.js';
 import { MAPS, RECIPES, mapById } from './maps.js';
 import { createRenderer } from './render.js';
 import { createControls } from './input.js';
@@ -19,13 +19,13 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
 // このゲームのバージョン（更新のたびに上げる。version.json と同じにする）
-const BUILD = '20261209-7';
+const BUILD = '20261210-1';
 const Q = new URLSearchParams(location.search);
 const HUB = (Q.get('hub') || '').toUpperCase();
 const SOLO = Q.has('solo');
 
 /* ---------- 設定 ---------- */
-const SET = Object.assign({ bgm: 60, se: 80, mute: false, guide: true, vib: true }, (() => { try { return JSON.parse(ls.get('dtSet') || '{}'); } catch (e) { return {}; } })());
+const SET = Object.assign({ bgm: 60, se: 80, mute: false, guide: true, vib: true, openAll: false }, (() => { try { return JSON.parse(ls.get('dtSet') || '{}'); } catch (e) { return {}; } })());
 const saveSet = () => ls.set('dtSet', JSON.stringify(SET));
 
 /* ---------- 音（audio.js：オリジナルの BGM と効果音） ---------- */
@@ -42,12 +42,25 @@ let paused = false, netDown = false, partnerGone = false;
 const mine = { x: 0, y: 0, vx: 0, vy: 0, dx: 0, dy: 1, t: null };
 const other = { x: -9, y: -9, dx: 0, dy: 1, t: null, work: false, buf: [], seen: 0 };
 let lastEv = -1, lastGid = null, lastSeq = -1, grabN = 0;
+// ひとりモード：2人目のコック（交代ボタンで操作するコックを入れかえる）
+const alt = { x: -9, y: -9, vx: 0, vy: 0, dx: 0, dy: 1, t: null };
+const posOf = who => who === me ? mine : session ? remotePos() : alt;
 const ctrl = createControls({ stickZone: $('#stick'), knob: $('#knob'), base: $('#base'), btnA: $('#btnA'), btnB: $('#btnB'), onGrab: () => { sound.unlock(); doGrab(); }, onB: () => { sound.unlock(); return doThrow(); } });
+function swapChef() {
+  if (!SOLO || !world || scr !== 'play' || paused) return;
+  const a = { ...mine }; Object.assign(mine, alt); Object.assign(alt, a);
+  me = 1 - me; ctrl.work = false; sound.take(); buzz(15);
+  R.float(mine.x, mine.y - 0.6, names[me], '#7dffb0'); ui.at = 0;
+}
+{ const b = $('#btnSw'); if (b) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); sound.unlock(); swapChef(); }); }
+addEventListener('keydown', e => { if ((e.key === 'l' || e.key === 'L' || e.key === 'Tab') && !e.repeat) { if (e.key === 'Tab') e.preventDefault(); swapChef(); } });
 
 // メニューの裏に出しておく、止まったキッチン
 function idle() { world = createWorld('first', 1); world.phase = 'menu'; newGameLocal(); }
 const hasGame = () => world && world.phase !== 'menu';
 function newGameLocal() {   // 新しい回が始まった：自分のコックを最初の位置へ
+  if (SOLO) { me = 0; const s1 = world.L.spawn[1] || world.L.spawn[0]; Object.assign(alt, { x: s1.x, y: s1.y, vx: 0, vy: 0, dx: 0, dy: 1, t: null }); }
+  pend = null;
   const s = world.L.spawn[me] || world.L.spawn[0];
   Object.assign(mine, { x: s.x, y: s.y, vx: 0, vy: 0, dx: 0, dy: 1, t: null });
   lastEv = world.evn || 0; lastGid = world.gid; layout();
@@ -67,8 +80,20 @@ function doGrab() {
   const tr = tryGrab(world, me, mine);
   if (!tr.ok) { showWhy(tr.why); if (isHost) return; }
   const t = tr.f || mine.t;
-  if (isHost) grab(world, me, mine.x, mine.y, mine.dx, mine.dy, t);
-  else session.sendSure({ k: 'g', x: mine.x, y: mine.y, dx: mine.dx, dy: mine.dy, tx: t ? t.x : -1, ty: t ? t.y : -1, n: ++grabN });
+  if (isHost) { grab(world, me, mine.x, mine.y, mine.dx, mine.dy, t); return; }
+  const n = ++grabN, args = [mine.x, mine.y, mine.dx, mine.dy, t];
+  session.sendSure({ k: 'g', x: mine.x, y: mine.y, dx: mine.dx, dy: mine.dy, tx: t ? t.x : -1, ty: t ? t.y : -1, n });
+  // ゲスト：ホストの返事を待たずに、手元の画面で先に結果を出す（届いた世界で答え合わせ）
+  if (tr.ok && QUICK.includes(tr.kind)) { const e = quietGrab(world, args); if (e) { pend = { n, at: performance.now(), args }; quickSnd = { k: e.k, at: performance.now() }; (e.k === 'take' ? sound.take : sound.put)(); } }
+}
+/* ゲストの先出し：取る・置く・のせる・捨てる だけ（売上が動く「出す」はホストの判定を待つ） */
+const QUICK = ['take', 'put', 'plate', 'trash'];
+let pend = null, quickSnd = null;
+function quietGrab(w, args) {   // 世界のできごと番号を進めずに grab する（ホストの本物のできごとと重ならないように）
+  const n0 = w.evn, l0 = w.ev.length;
+  const ok = grab(w, me, ...args);
+  const add = w.ev.splice(l0); w.evn = n0;
+  return ok ? add[add.length - 1] || { k: 'put' } : null;
 }
 
 /* ---------- 毎ステップ（60Hz） ---------- */
@@ -79,12 +104,14 @@ const loop = createLoop({
     if (!world) return;
     const frozen = paused || netDown || scr !== 'play' || world.phase !== 'play';
     const remoteNow = remotePos();
-    moveChef(world, mine, frozen ? { x: 0, y: 0 } : R.stickToWorld(ctrl.x, ctrl.y), dt, session && remoteNow.x > -5 ? remoteNow : null);
+    moveChef(world, mine, frozen ? { x: 0, y: 0 } : R.stickToWorld(ctrl.x, ctrl.y), dt, session && remoteNow.x > -5 ? remoteNow : SOLO && alt.x > -5 ? alt : null);
+    if (SOLO && alt.x > -5) { moveChef(world, alt, { x: 0, y: 0 }, dt, mine); alt.t = world.phase === 'play' ? aimTarget(world, 1 - me, alt, alt.t) : null; }
     mine.t = world.phase === 'play' ? aimTarget(world, me, mine, mine.t) : null;   // 狙う台（少しずれても狙いを保つ）
     if (isHost && !paused && !netDown && scr === 'play') {
       const chefs = [];
       chefs[me] = { x: mine.x, y: mine.y, dx: mine.dx, dy: mine.dy, t: mine.t, work: ctrl.work };
       if (session) chefs[1 - me] = { x: other.x, y: other.y, dx: other.dx, dy: other.dy, t: other.t, work: other.work };
+      else if (SOLO) chefs[1 - me] = { x: alt.x, y: alt.y, dx: alt.dx, dy: alt.dy, t: alt.t, work: false };
       step(world, dt, chefs);
       if (world.phase === 'over' && scr === 'play') toResult();
     }
@@ -195,13 +222,22 @@ function draw() {
   if (session && other.x > -5) {
     const p = remotePos(), ow = workInfo(world, 1 - me, p);
     chefs[1 - me] = { ...p, held: world.held[1 - me], name: names[1 - me], work: p.work, chopping: p.work && ow.ok && ow.label === '切る' };
+  } else if (SOLO && alt.x > -5) chefs[1 - me] = { ...alt, held: world.held[1 - me], name: names[1 - me], work: false, chopping: false };
+  // 投げたら落ちる場所
+  let tAim = null;
+  if (scr === 'play' && world.phase === 'play' && !paused && THROWABLE(world.held[me])) {
+    const pc = []; if (chefs[1 - me]) pc[1 - me] = chefs[1 - me];
+    tAim = predictThrow(world, me, mine.x, mine.y, mine.dx, mine.dy, pc);
   }
   const aim = scr === 'play' && world.phase === 'play' && ui.grab && ui.grab.f ? { ...ui.grab.f, ok: ui.grab.ok } : null;
-  R.draw(world, chefs, me, now, aim, scr === 'play' && guideOnF() ? ui.hintCells : null);
+  R.draw(world, chefs, me, now, aim, scr === 'play' && guideOnF() ? ui.hintCells : null, tAim);
+  const sw = $('#btnSw'); if (sw) { const on = SOLO && scr === 'play'; if (sw.hidden === on) sw.hidden = !on; }
   hud(now);
 }
 function layout() { if (!world) return; const st = $('#stage').getBoundingClientRect(); R.fit(world, st.width, st.height, innerHeight >= innerWidth); }
 addEventListener('resize', () => setTimeout(layout, 60));
+// 注文カードの出入りなどで、キッチンの枠の大きさが変わったら描き直す（横画面で下が切れないように）
+try { let rt = 0; new ResizeObserver(() => { cancelAnimationFrame(rt); rt = requestAnimationFrame(layout); }).observe($('#stage')); } catch (e) {}
 
 /* ---------- 上の表示：時間・提供数・注文・案内・ボタン ---------- */
 let hudKey = '';
@@ -276,6 +312,7 @@ function banner(text, cls = '', sub = '') {
   b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
   clearTimeout(banner.t); banner.t = setTimeout(() => { b.hidden = true; }, 1900);
 }
+const quickDone = e => { if (!quickSnd || performance.now() - quickSnd.at > 900) return false; quickSnd = null; return true; };
 function effects() {
   if (!world || !world.ev) return;
   if (world.gid !== lastGid) newGameLocal();
@@ -283,9 +320,9 @@ function effects() {
     if (e.id <= lastEv) continue; lastEv = e.id;
     const at = i => ({ x: (i % world.L.w) + 0.5, y: Math.floor(i / world.L.w) + 0.3 });
     switch (e.k) {
-      case 'take': if (e.who === me) sound.take(); break;
-      case 'put': case 'plate': if (e.who === me) sound.put(); break;
-      case 'trash': if (e.who === me) sound.put(); else if (e.who === -1 && e.x != null) { sound.put(); R.float(e.x + 0.5, e.y + 0.3, 'すてた', '#d8c8b8'); } break;
+      case 'take': if (e.who === me && !quickDone(e)) sound.take(); break;
+      case 'put': case 'plate': if (e.who === me && !quickDone(e)) sound.put(); break;
+      case 'trash': if (e.who === me) { if (!quickDone(e)) sound.put(); } else if (e.who === -1 && e.x != null) { sound.put(); R.float(e.x + 0.5, e.y + 0.3, 'すてた', '#d8c8b8'); } break;
       case 'cut': sound.cut(); R.burst(e.x + 0.5, e.y + 0.4); break;
       case 'serve': sound.serve(); buzz(30); R.float(e.x + 0.5, e.y + 0.3, `+${yen(e.price || 0)}`, '#ffd34d'); R.burst(e.x + 0.5, e.y + 0.4); flyDish(e.r, e.x + 0.5, e.y + 0.5); comboHit(); break;
       case 'wrong': sound.wrong(); R.float(e.x + 0.5, e.y + 0.3, 'ちがう！', '#ff6262'); if (e.who === me) buzz([40, 40, 40]); break;
@@ -303,7 +340,7 @@ function effects() {
       case 'hot': break;
       case 'throw': sound.throw(); break;
       case 'land': sound.put(); R.burst(e.x + 0.5, e.y + 0.4); break;
-      case 'catch': sound.take(); R.float(e.who === me ? mine.x : other.x, (e.who === me ? mine.y : other.y) - 0.5, 'キャッチ！', '#7dffb0'); break;
+      case 'catch': { sound.take(); const p = posOf(e.who); R.float(p.x, p.y - 0.5, 'キャッチ！', '#7dffb0'); break; }
       case 'drop': sound.put(); break;
     }
   }
@@ -324,11 +361,23 @@ const STARS = { first: [3, 6, 9], split: [3, 5, 8], moving: [2, 5, 7], belt: [3,
 const starLine = (id, du = 90) => (STARS[id] || [3, 6, 9]).map(v => Math.round(v * du / 90) * 500);
 const starsOf = (id, n, du = 90) => starLine(id, du).filter(v => n >= v).length;
 let diffSel = DIFF[ls.get('dtDiff')] ? ls.get('dtDiff') : 'normal';
+/* ステージ制：前のマップで★を1つ取ると、次のマップが開く（どの難しさ・時間でもよい）。
+   2人のときは、どちらかが開けていれば遊べる。設定で「全部開く」にもできる */
+function myOpen() {
+  if (SET.openAll) return MAPS.length;
+  let n = 1;
+  while (n < MAPS.length && Object.keys(DIFF).some(d => DURS.some(du => starsOf(MAPS[n - 1].id, getBest(MAPS[n - 1].id, d, du), du) >= 1))) n++;
+  return n;
+}
+let peerOpen = 0;
+const openN = () => Math.max(myOpen(), peerOpen);
+const isOpen = id => MAPS.findIndex(m => m.id === id) < openN();
+const sendOpen = () => { if (session) session.sendSure({ k: 'un', n: myOpen() }); };
 const hideAll = () => ['#title', '#menu', '#result', '#howto', '#settings', '#bestSheet'].forEach(q => { $(q).hidden = true; });
 
 function showTitle() {
   hideAll(); $('#title').hidden = false;
-  $('#tSub').textContent = session ? `${names[me]} と ${names[1 - me] || '相手'} で、90秒で何品出せるか！` : 'ひとりで練習（2人ならトップから）';
+  $('#tSub').textContent = session ? `${names[me]} と ${names[1 - me] || '相手'} で、90秒で何品出せるか！` : 'ひとりで2人分：「交代」ボタンでコックを入れかえる';
   if (!$('#tDish').children.length) $('#tDish').innerHTML = [['burger', 5, 9, 0], ['soup', 72, 6, 0.4], ['salad', 6, 56, 0.8], ['burger', 74, 54, 1.2]].map(([d, x, y, dl]) => `<img src="${spriteURL('dish:' + d)}" alt="" style="left:${x}%;top:${y}%;animation-delay:${dl}s">`).join('');
 }
 function showMenu() {
@@ -336,8 +385,10 @@ function showMenu() {
   $('#durSeg').innerHTML = DURS.map(d => `<button type="button" role="radio" data-du="${d}" aria-checked="${d === durSel}">${DUR_NAME[d]}</button>`).join('');
   $('#diffSeg').innerHTML = Object.entries(DIFF).map(([k, d]) => `<button type="button" role="radio" data-d="${k}" aria-checked="${k === diffSel}">${d.name}<small>${{ easy: '期限ながめ・焦げにくい', normal: 'いつもの', hard: '注文が早い・焦げやすい' }[k]}</small></button>`).join('');
   $('#tutCard').classList.toggle('done', !!ls.get('dtTutDone'));
-  $('#maps').innerHTML = MAPS.map(m => {
+  const on = openN();
+  $('#maps').innerHTML = MAPS.map((m, i) => {
     const b = getBest(m.id, diffSel, durSel), st = starsOf(m.id, b, durSel);
+    if (i >= on) return `<button class="mp lock" type="button" data-lock="${m.id}"><span class="ic"><span class="lk">🔒</span></span><b>${esc(m.name)}</b><span>${i === on ? `「${esc(MAPS[i - 1].name)}」で★1つ取ると開く` : 'まだ先のマップ'}</span></button>`;
     return `<button class="mp${isHost ? '' : ' wait'}" type="button" data-map="${m.id}"><span class="ic">${m.recipes.map(r => `<img src="${spriteURL('dish:' + r)}" alt="">`).join('')}</span><b>${esc(m.name)}</b><span>${esc(m.blurb)}</span><span class="mb">${b ? `<em>ベスト ${yen(b)}</em><span class="stars-s">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>` : ''}</span></button>`;
   }).join('');
   $('#menuNote').textContent = session ? (isHost ? 'マップを選ぶと、2人とも始まります' : `選ぶと${names[1 - me] || '相手'}に伝わって始まります`) : '';
@@ -345,6 +396,8 @@ function showMenu() {
 $('#durSeg').onclick = e => { const b = e.target.closest('[data-du]'); if (!b) return; durSel = +b.dataset.du; ls.set('dtDur', durSel); sound.unlock(); sound.take(); showMenu(); };
 $('#diffSeg').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; diffSel = b.dataset.d; ls.set('dtDiff', diffSel); sound.unlock(); sound.take(); showMenu(); };
 $('#maps').onclick = e => {
+  const lk = e.target.closest('[data-lock]');
+  if (lk) { sound.unlock(); sound.wrong(); const i = MAPS.findIndex(m => m.id === lk.dataset.lock); $('#menuNote').textContent = i === openN() ? `「${MAPS[i - 1].name}」で★を1つ取ると開きます` : 'ひとつ前のマップから順に開いていきます'; return; }
   const b = e.target.closest('[data-map]'); if (!b) return; sound.unlock();
   if (isHost) startMap(b.dataset.map, diffSel, false, durSel); else { session.sendSure({ k: 'req', a: 'map', map: b.dataset.map, diff: diffSel, dur: durSel }); $('#menuNote').textContent = '伝えました…'; }
 };
@@ -368,9 +421,12 @@ function showResult(now) {
   if (!now && world.phase === 'over' && !world.tut) { const g = world.gid; resultShown = g; setTimeout(() => { if (world && world.gid === g) { resultShown = -1; showResult(true); } }, 1700); sound.over(); return; }
   resultShown = world.gid;
   const du = world.dur || 90, m = mapById(world.map), d = world.diff || 'normal', prev = getBest(m.id, d, du), money = world.money || 0, nb = money > prev;
+  const open0 = myOpen();
   if (nb) ls.set(bestKey(m.id, d, du), money);
   if (nb && money > 0) setTimeout(() => { confetti(); sound.fanfare(); buzz([40, 30, 40, 30, 120]); }, 950);
   const st = starsOf(m.id, money, du);
+  const open1 = myOpen(), opened = open1 > open0 ? MAPS[open1 - 1] : null;
+  sendOpen();
   hideAll(); $('#result').hidden = false;
   $('#rMap').textContent = `${m.name}・${DIFF[d].name}・${DUR_NAME[du] || du + '秒'}`;
   $('#rStars').querySelectorAll('i').forEach((el, k) => { el.className = ''; if (k < st) setTimeout(() => { el.className = 'on'; sound.tick(true); }, 300 + k * 260); });
@@ -385,6 +441,8 @@ function showResult(now) {
   // 料理ごとの内訳
   const byR = {}; (world.sold || []).forEach(r => { byR[r] = (byR[r] || 0) + 1; });
   $('#rBreak').innerHTML = Object.keys(byR).length ? Object.entries(byR).map(([r, c]) => `<div><img src="${spriteURL('dish:' + r)}" alt=""><span>${esc(RECIPES[r].name)}</span><span>${yen(RECIPES[r].price)} × ${c}</span><b>${yen(RECIPES[r].price * c)}</b></div>`).join('') : '';
+  $('#rMvp').innerHTML = mvpHtml();
+  $('#rOpen').hidden = !opened; if (opened) { $('#rOpen').textContent = `🔓 新しいマップ「${opened.name}」が開いた！`; setTimeout(() => sound.combo(3), 1600); }
   $('#rStats').innerHTML = `<div><b>${world.served}</b>提供した品数</div><div><b>${mc >= 2 ? mc : '—'}</b>最大コンボ</div><div><b>${world.failed}</b>時間切れ</div>`
     + (next ? `<p class="note" style="grid-column:1/4">あと${yen(next - money)}で ★${starLine(m.id, du).indexOf(next) + 1}</p>` : '');
   $('#rBtns').innerHTML = `<button class="go" data-a="again" type="button">もう一度</button><div class="two"><button class="ghost" data-a="menu" type="button">マップを選ぶ</button><button class="ghost" data-a="quit" type="button">やめる</button></div>`
@@ -397,6 +455,16 @@ $('#rBtns').onclick = e => {
   if (!isHost) { session.sendSure({ k: 'req', a }); b.textContent = '伝えました…'; return; }
   if (a === 'again') startMap(world.map, world.diff, false, world.dur || 90); else { idle(); showMenu(); sendWorld(true); }
 };
+/* 2人それぞれの活躍と MVP */
+function mvpHtml() {
+  const S = world.st; if (!S || !(session || SOLO)) return '';
+  const pts = s => s.money / 100 + s.cut * 2 + s.pass * 3 + s.fire * 5;
+  const p = [pts(S[0]), pts(S[1])], mv = p[0] === p[1] ? -1 : p[0] > p[1] ? 0 : 1;
+  const row = (lab, f) => `<tr><th>${lab}</th>${[0, 1].map(k => `<td>${f(S[k])}</td>`).join('')}</tr>`;
+  const nm = k => esc(names[k] || (k ? '相手' : 'あなた'));
+  return `<table class="mvp"><tr><th></th>${[0, 1].map(k => `<td class="${mv === k || mv < 0 ? 'top' : ''}">${mv === k ? '<span class="crown">👑 MVP</span>' : mv < 0 && p[0] > 0 ? '<span class="crown">👑 2人ともMVP</span>' : ''}<b>${nm(k)}</b></td>`).join('')}</tr>`
+    + row('出した', s => `${s.n}品<small>${yen(s.money)}</small>`) + row('切った', s => `${s.cut}回`) + row('投げて渡した', s => `${s.pass}回`) + row('消火', s => `${s.fire}回`) + '</table>';
+}
 function quit() {
   if (session) { lobby && lobby.leave(); return; }
   location.href = '/';
@@ -452,7 +520,7 @@ function showSettings() {
   $('#settings').hidden = false;
   const rng = (id, o, v) => { $(id).value = v; $(id).style.setProperty('--v', v + '%'); $(o).textContent = v; };
   rng('#sBgm', '#oBgm', SET.bgm); rng('#sSe', '#oSe', SET.se);
-  $('#sMute').checked = SET.mute; $('#sGuide').checked = SET.guide; $('#sVib').checked = SET.vib;
+  $('#sMute').checked = SET.mute; $('#sGuide').checked = SET.guide; $('#sVib').checked = SET.vib; $('#sOpen').checked = SET.openAll;
 }
 $('#tSet').onclick = showSettings;
 $('#sBgm').oninput = e => { SET.bgm = +e.target.value; e.target.style.setProperty('--v', SET.bgm + '%'); $('#oBgm').textContent = SET.bgm; saveSet(); sound.setVolume(SET); };
@@ -460,6 +528,7 @@ $('#sSe').oninput = e => { SET.se = +e.target.value; e.target.style.setProperty(
 $('#sSe').onchange = () => { sound.unlock(); sound.take(); };
 $('#sMute').onchange = e => { SET.mute = e.target.checked; saveSet(); sound.setVolume(SET); };
 $('#sGuide').onchange = e => { SET.guide = e.target.checked; saveSet(); };
+$('#sOpen').onchange = e => { SET.openAll = e.target.checked; saveSet(); sendOpen(); };
 $('#sVib').onchange = e => { SET.vib = e.target.checked; saveSet(); if (SET.vib) buzz(30); };
 $('#sClose').onclick = () => { $('#settings').hidden = true; };
 
@@ -485,6 +554,10 @@ function applyWorld(m) {
     if (world && m.w.gid === world.gid && m.w.t < world.t - 0.001 && m.w.seq <= world.seq) return;
     const nw = unpack(m.w);
     const fresh = !world || nw.gid !== world.gid;
+    if (pend) {   // 先出しした「つかむ」をホストがまだ受け取っていなければ、届いた世界にも重ねる
+      if (fresh || (nw.gack || 0) >= pend.n || performance.now() - pend.at > 800) pend = null;
+      else quietGrab(nw, pend.args);
+    }
     world = nw;
     if (fresh) newGameLocal();
   } else idle();
@@ -497,17 +570,20 @@ function onMsg(m) {
     case 'start': break;
     case 'c': other.x = m.x; other.y = m.y; other.dx = m.dx; other.dy = m.dy; other.t = m.tx >= 0 ? { x: m.tx, y: m.ty } : null; other.work = !!m.w; other.buf.push({ t: performance.now(), ...m }); if (other.buf.length > 30) other.buf.shift(); break;
     case 'w': if (!isHost) applyWorld(m); break;
-    case 'g': if (isHost && world && scr === 'play' && !paused) grab(world, 1 - me, m.x, m.y, m.dx, m.dy, m.tx >= 0 ? { x: m.tx, y: m.ty } : null); break;
+    case 'g': if (isHost && world && m.n) world.gack = Math.max(world.gack || 0, m.n);
+      if (isHost && world && scr === 'play' && !paused) grab(world, 1 - me, m.x, m.y, m.dx, m.dy, m.tx >= 0 ? { x: m.tx, y: m.ty } : null); break;
     case 'th': if (isHost && world && scr === 'play' && !paused) throwItem(world, 1 - me, m.x, m.y, m.dx, m.dy); break;
     case 'req':
       if (!isHost) break;
-      if (m.a === 'map' && scr === 'menu') startMap(m.map, DIFF[m.diff] ? m.diff : 'normal', false, DURS.includes(m.dur) ? m.dur : 90);
+      if (m.a === 'map' && scr === 'menu' && isOpen(m.map)) startMap(m.map, DIFF[m.diff] ? m.diff : 'normal', false, DURS.includes(m.dur) ? m.dur : 90);
       else if (m.a === 'tut' && scr === 'menu') startMap('first', 'normal', true);
       else if (m.a === 'again' && scr === 'result') startMap(world.map, world.diff, false, world.dur || 90);
       else if (m.a === 'menu' && (scr === 'result' || scr === 'play')) { idle(); showMenu(); sendWorld(true); ctl && ctl.sendCtl('play', 'dotabata').catch(() => {}); setPaused(false); }
       break;
+    case 'un': peerOpen = m.n | 0; if (scr === 'menu' && !$('#menu').hidden) showMenu(); break;
     case 'hello':
       checkVersion(m.v);
+      if (m.un) { peerOpen = m.un | 0; if (scr === 'menu' && !$('#menu').hidden) showMenu(); }
       // 再読み込み・アプリが落ちた：ホストが世界をなくしていたら、相手の分を引き継ぐ
       if (isHost && !hasGame() && m.w && m.scr !== 'menu') { world = unpack(m.w); scr = m.scr; if (scr === 'play') { hideAll(); newGameLocal(); } else if (scr === 'result') showResult(true); }
       if (isHost) sendWorld(true);
@@ -594,14 +670,14 @@ if (/^[A-HJ-NP-Z]{4}$/.test(HUB)) {
       s.onState(st => {
         if (partnerGone) return;
         if (st === 'stalled' || st === 'connecting') { netDown = true; $('#netTitle').textContent = '通信が途切れています'; $('#netText').textContent = '時間を止めて、つなぎ直しています…'; $('#netOv').hidden = false; }
-        else if (st === 'open') { netDown = false; $('#netOv').hidden = true; if (isHost) session.sendSure({ k: 'start' }); session.sendSure({ k: 'hello', v: BUILD, scr, w: world ? pack(world) : null }); }
+        else if (st === 'open') { netDown = false; $('#netOv').hidden = true; if (isHost) session.sendSure({ k: 'start' }); session.sendSure({ k: 'hello', v: BUILD, un: myOpen(), scr, w: world ? pack(world) : null }); }
       });
       // 落ちる前の続きがあれば
       const sv = loadSaved();
       if (sv && sv.w && isHost) { world = unpack(sv.w); scr = sv.scr; newGameLocal(); if (sv.pos) { mine.x = sv.pos.x; mine.y = sv.pos.y; } if (scr === 'result') showResult(true); else hideAll(); }
       else { scr = 'menu'; showTitle(); }
       if (isHost) session.sendSure({ k: 'start' });
-      session.sendSure({ k: 'hello', v: BUILD, scr, w: world ? pack(world) : null });
+      session.sendSure({ k: 'hello', v: BUILD, un: myOpen(), scr, w: world ? pack(world) : null });
       if (isHost) sendWorld(true);
       import('../shared/hub-ctl.js').then(m => {
         ctl = m; const t0 = Date.now();
@@ -617,7 +693,7 @@ if (/^[A-HJ-NP-Z]{4}$/.test(HUB)) {
   lobby.joinHub(HUB);
   window.__lobby = lobby;
 } else if (SOLO) {
-  isHost = true; scr = 'menu'; showTitle();
+  isHost = true; scr = 'menu'; names = ['コック1', 'コック2']; showTitle();
 } else {
   import('../shared/ui/room-only.js').then(m => {
     m.showRoomOnly('ドタバタ料理店');

@@ -189,7 +189,7 @@ export function createRenderer(canvas) {
     }
   }
 
-  function draw(world, chefs, me, now, aim, hints) {
+  function draw(world, chefs, me, now, aim, hints, tAim) {
     if (!L || world.L !== L) { L = world.L; bgKey = ''; }
     const key = world.map + ':' + (world.moveSide || 0) + ':' + ts + ':' + rot + ':' + canvas.width;
     if (key !== bgKey) { bg = buildBg(world); bgKey = key; }
@@ -238,6 +238,16 @@ export function createRenderer(canvas) {
       }
     }
     if (aim) { const p = tileS(aim.x, aim.y); g.strokeStyle = aim.ok ? '#ffffff' : '#ffffff70'; g.lineWidth = 3; g.setLineDash([7, 5]); rr(g, p.x + 3, p.y + 3, t - 6, t - 6, 7); g.stroke(); g.setLineDash([]); }
+    // 投げたら落ちる場所（食材を持っているとき）
+    if (tAim && tAim.pts) {
+      const col = { catch: '#7dffb0', land: '#ffffff', trash: '#ff9b8a', floor: '#ffe08a' }[tAim.k] || '#fff';
+      g.save(); g.globalAlpha = 0.85; g.fillStyle = col;
+      tAim.pts.forEach((q, k) => { if (!q || k === 0) return; const p = toS(q.x, q.y), r = 2.2; g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill(); });
+      const e = toS(tAim.x, tAim.y), pul = 1 + Math.sin(now / 160) * 0.08;
+      g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); g.ellipse(e.x, e.y, t * 0.3 * pul, t * 0.3 * pul, 0, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.moveTo(e.x - t * 0.12, e.y); g.lineTo(e.x + t * 0.12, e.y); g.moveTo(e.x, e.y - t * 0.12); g.lineTo(e.x, e.y + t * 0.12); g.stroke();
+      g.restore();
+    }
     // 床に落ちている物
     (world.floor || []).forEach(f => { const p = toS(f.x, f.y); g.fillStyle = 'rgba(60,30,10,.22)'; g.beginPath(); g.ellipse(p.x, p.y + t * 0.18, t * 0.26, t * 0.1, 0, 0, Math.PI * 2); g.fill(); item(f.it, p.x, p.y, t * 0.62, now); });
     chefs.map((c, k) => c && { c, k, y: toS(c.x, c.y).y }).filter(Boolean).sort((a, b) => a.y - b.y).forEach(o => chef(o.c, o.k, me, now));

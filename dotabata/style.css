@@ -75,6 +75,9 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .act.on{translate:0 6px;box-shadow:0 2px 0 #c2410c,0 4px 8px #0003;filter:brightness(1.06)}
 .act.b.on{box-shadow:0 1px 0 #1b62a8}
 .act.off{filter:grayscale(.9) brightness(1.05);opacity:.55}
+.act.sw{width:46px;height:46px;left:39px;top:-8px;background:radial-gradient(circle at 38% 30%,#d6b8ff,#8a5cf0 70%);box-shadow:0 5px 0 #5b36a8,0 8px 12px #a0602a44;font:400 13px/1 "Dela Gothic One",sans-serif;color:#fff;text-shadow:0 2px 0 #0004}
+.act.sw[hidden]{display:none}
+.act.sw:active{translate:0 4px;box-shadow:0 1px 0 #5b36a8}
 .act.a.warn{background:radial-gradient(circle at 38% 30%,#ffd27a,#f0a020 70%)}
 
 @media (orientation:landscape){
@@ -88,7 +91,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   #ctrl{display:contents}
   #stick{grid-column:1;grid-row:2}
   #btns{grid-column:3;grid-row:2;width:auto}
-  .act.a{top:auto;bottom:24px;right:10px}.act.b{top:auto;bottom:140px;right:60px}
+  .act.a{top:auto;bottom:24px;right:10px}.act.b{top:auto;bottom:140px;right:60px}.act.sw{left:auto;top:auto;right:130px;bottom:40px}
 }
 
 /* ---------- 画面（メニュー・結果） ---------- */
@@ -242,3 +245,18 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 .break div{display:grid;grid-template-columns:28px 1fr auto auto;gap:8px;align-items:center;background:#fbf1e2;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:800;color:var(--mute)}
 .break img{width:28px}
 .break b{color:var(--ink);font-size:14px}
+
+/* ステージ制（鍵のかかったマップ） */
+.mp.lock{background:#efe4d4;box-shadow:0 5px 0 #d9c6ab;opacity:.85}
+.mp.lock b{color:#9a8670}
+.mp .lk{font-size:24px;width:30px;text-align:center}
+.opened{margin:0;text-align:center;font-weight:800;color:#fff;background:linear-gradient(90deg,#8a5cf0,#2f9bff);border-radius:12px;padding:8px;animation:tkin .5s cubic-bezier(.3,1.5,.5,1) 1.4s both}
+/* 2人それぞれの活躍 */
+.mvp{width:100%;border-collapse:separate;border-spacing:4px 3px;font-size:13px;font-weight:800;color:var(--mute)}
+.mvp th{text-align:left;font-weight:800;white-space:nowrap}
+.mvp td{text-align:center;background:#fbf1e2;border-radius:8px;padding:4px 6px;color:var(--ink)}
+.mvp td small{display:block;font-size:11px;color:var(--mute)}
+.mvp tr:first-child td{background:none;padding-top:0}
+.mvp tr:first-child td b{font-size:14px}
+.mvp td.top{color:#c77d00}
+.mvp .crown{display:block;font-size:12px;color:#e0a400;animation:tkin .5s cubic-bezier(.3,1.5,.5,1) 1.2s both}

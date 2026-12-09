@@ -83,6 +83,7 @@ export function createWorld(mapId, seed = 1, diff = 'normal', tut = false, dur =
     held: [null, null],
     moveSide: 0, moveAt: L.m.moves ? L.m.moves.every : 0,
     seq: 0, rnd: seed >>> 0 || 1, ev: [], evn: 0, gid: seed, diff: DIFF[diff] ? diff : 'normal', tut: !!tut, money: 0, beltT: 0, darkOn: false, dur: DURS.includes(dur) ? dur : DUR, fly: [], floor: [],
+    st: [newStat(), newStat()], gack: 0,
   };
   for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
     const i = y * L.w + x, b = L.base[i];
@@ -99,6 +100,9 @@ export function createWorld(mapId, seed = 1, diff = 'normal', tut = false, dur =
 }
 
 function rand(w) { w.rnd = (w.rnd * 1664525 + 1013904223) >>> 0; return w.rnd / 4294967296; }
+/* 2人それぞれの活躍（リザルトとMVP用。ルールには関係しない） */
+const newStat = () => ({ money: 0, n: 0, cut: 0, pass: 0, fire: 0, take: 0 });
+function stat(w, who) { if (who !== 0 && who !== 1) return null; if (!w.st) w.st = [newStat(), newStat()]; return w.st[who]; }
 function emit(w, e) { e.id = w.evn = (w.evn || 0) + 1; w.ev.push(e); if (w.ev.length > 30) w.ev.shift(); }
 
 /* ---------- 注文 ---------- */
@@ -224,11 +228,13 @@ export function grab(world, who, x, y, dx, dy, t) {
     if (!o) { world.wrong++; return done('wrong'); }
     world.orders = world.orders.filter(x => x !== o);
     world.served++; world.money = (world.money || 0) + RECIPES[o.r].price; (world.sold || (world.sold = [])).push(o.r); world.held[who] = null;
+    { const s = stat(world, who); if (s) { s.n++; s.money += RECIPES[o.r].price; } }
     return done('serve', { r: o.r, price: RECIPES[o.r].price });
   }
   if (c.t === 'D' && !c.item) return false;
   if (!c.item) {
     if ((c.t === 'S' || c.t === 'P') && hand.k !== (c.t === 'S' ? 'pan' : 'pot')) return false;   // コンロには道具だけ
+    if (hand.k === 'plate') hand.by = who;   // 誰がのせた皿か（ベルトで売れたときの手柄）
     c.item = hand; c.prog = 0; world.held[who] = null;
     return done('put');
   }
@@ -251,6 +257,37 @@ export function throwItem(world, who, x, y, dx, dy) {
   world.seq++; emit(world, { k: 'throw', who });
   return true;
 }
+/* 投げたらどこに落ちるか（stepFly と同じ飛び方を、世界を変えずになぞる）。
+   返り値 { pts: [{x,y}...]（線を描く点。ワープで途切れるところは null）, x, y, k }
+   k: 'catch'（相手が受け取る）'land'（台にのる）'trash'（ゴミ箱）'floor'（床に落ちる） */
+export function predictThrow(w, who, x, y, dx, dy, chefs) {
+  const it = w.held[who]; if (!THROWABLE(it)) return null;
+  const m = Math.hypot(dx, dy) || 1, f = { x, y, dx: dx / m, dy: dy / m, d: 0, warp: null };
+  const pts = [{ x, y }], h = 1 / 60, step = THROW_SPEED * h;
+  for (let n = 0; n < 2000; n++) {
+    const px = f.x, py = f.y;
+    f.x += f.dx * step; f.y += f.dy * step; f.d += step;
+    if (n % 3 === 2) pts.push({ x: f.x, y: f.y });
+    const ci = chefs ? chefs.findIndex((ch, k) => ch && k !== who && !w.held[k] && Math.hypot(ch.x - f.x, ch.y - f.y) < 0.5) : -1;
+    if (ci >= 0) { pts.push({ x: f.x, y: f.y }); return { pts, x: f.x, y: f.y, k: 'catch' }; }
+    const tx = Math.floor(f.x), ty = Math.floor(f.y), pt = tileAt(w, tx, ty), P = w.L.portal;
+    if ((pt === 'a' || pt === 'b') && P.a && P.b && f.warp !== pt) { const to = P[pt === 'a' ? 'b' : 'a']; f.x = to.x; f.y = to.y; f.warp = pt === 'a' ? 'b' : 'a'; pts.push(null, { x: f.x, y: f.y }); continue; }
+    if (pt !== 'a' && pt !== 'b') f.warp = null;
+    if (isSolid(pt) && f.d < THROW_OVER && pt !== 'x') continue;
+    if (isSolid(pt)) {
+      const c = w.cells[ty * w.L.w + tx];
+      if (c && !c.fire) {
+        if (c.t === 'X') return { pts, x: tx + 0.5, y: ty + 0.5, k: 'trash' };
+        if (!c.item && !['S', 'P', 'D', 'W'].includes(c.t)) return { pts, x: tx + 0.5, y: ty + 0.5, k: 'land' };
+        if (c.item) { const r = combine(JSON.parse(JSON.stringify(it)), JSON.parse(JSON.stringify(c.item))); if (r && r.hand === null) return { pts, x: tx + 0.5, y: ty + 0.5, k: 'land' }; }
+      }
+      let fx = px, fy = py; if (isSolid(tileAt(w, Math.floor(fx), Math.floor(fy)))) { fx = Math.floor(px) + 0.5; fy = Math.floor(py) + 0.5; }
+      pts.push({ x: fx, y: fy }); return { pts, x: fx, y: fy, k: 'floor' };
+    }
+    if (f.d >= THROW_MAX) { pts.push({ x: f.x, y: f.y }); return { pts, x: f.x, y: f.y, k: 'floor' }; }
+  }
+  return null;
+}
 function dropFloor(w, it, x, y) {
   // 壁や台の中に落ちないよう、床のマスの中に収める
   let fx = x, fy = y;
@@ -266,7 +303,7 @@ function stepFly(w, dt, chefs) {
     f.x += f.dx * step; f.y += f.dy * step; f.d += step;
     // キャッチ
     const ci = chefs.findIndex((ch, k) => ch && k !== f.who && !w.held[k] && Math.hypot(ch.x - f.x, ch.y - f.y) < 0.5);
-    if (ci >= 0) { w.held[ci] = f.it; w.fly = w.fly.filter(x => x !== f); w.seq++; emit(w, { k: 'catch', who: ci }); continue; }
+    if (ci >= 0) { w.held[ci] = f.it; w.fly = w.fly.filter(x => x !== f); w.seq++; emit(w, { k: 'catch', who: ci, by: f.who }); const s = stat(w, f.who); if (s) s.pass++; continue; }
     const tx = Math.floor(f.x), ty = Math.floor(f.y);
     const pt = tileAt(w, tx, ty), P = w.L.portal;
     if ((pt === 'a' || pt === 'b') && P.a && P.b && f.warp !== pt) {
@@ -310,7 +347,7 @@ export function step(world, dt, chefs) {
       for (let d = 1; d <= 2; d++) {
         const fx = Math.floor(ch.x + ch.dx * (0.8 + (d - 1))), fy = Math.floor(ch.y + ch.dy * (0.8 + (d - 1)));
         const c = w.cells[fy * w.L.w + fx];
-        if (c && c.fire > 0) { c.fire = Math.max(0, c.fire - dt / PUT_OUT); if (!c.fire) { w.seq++; emit(w, { k: 'out', x: fx, y: fy }); } }
+        if (c && c.fire > 0) { c.fire = Math.max(0, c.fire - dt / PUT_OUT); if (!c.fire) { w.seq++; emit(w, { k: 'out', x: fx, y: fy, who }); const s = stat(w, who); if (s) s.fire++; } }
       }
       return;
     }
@@ -321,7 +358,7 @@ export function step(world, dt, chefs) {
     const it = c.item;
     if (!CHOPPABLE.includes(it.k) || it.st !== 'raw') return;
     c.prog += dt / CHOP;
-    if (c.prog >= 1) { c.prog = 0; it.st = 'cut'; w.seq++; emit(w, { k: 'cut', x: f.x, y: f.y }); }
+    if (c.prog >= 1) { c.prog = 0; it.st = 'cut'; w.seq++; emit(w, { k: 'cut', x: f.x, y: f.y, who }); const s = stat(w, who); if (s) s.cut++; }
   });
 
   // コンロ：焼く・煮る・焦げる・火が出る
@@ -413,6 +450,7 @@ function stepBelts(w) {
         w.seq++; emit(w, { k: 'trash', who: -1, x: X, y: Y }); continue;
       }
       w.orders = w.orders.filter(x => x !== o); w.served++; w.money = (w.money || 0) + RECIPES[o.r].price; (w.sold || (w.sold = [])).push(o.r); c.item = null; c.prog = 0;
+      { const s = stat(w, it.by); if (s) { s.n++; s.money += RECIPES[o.r].price; } }
       w.seq++; emit(w, { k: 'serve', who: -1, x: j % w.L.w, y: Math.floor(j / w.L.w), r: o.r, price: RECIPES[o.r].price }); continue;
     }
     if (d.t === 'X') { c.item = null; w.seq++; emit(w, { k: 'trash', who: -1, x: j % w.L.w, y: Math.floor(j / w.L.w) }); continue; }

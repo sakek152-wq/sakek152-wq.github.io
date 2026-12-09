@@ -33,6 +33,7 @@
   <div id="btns">
     <button class="act b" id="btnB" type="button" aria-label="作業（押しっぱなし）"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38 L30 12 Q34 8 37 11 L16 40 Z" fill="#eef2f7" stroke="#4a2c1a" stroke-width="3" stroke-linejoin="round"/><rect x="6" y="35" width="12" height="7" rx="3" transform="rotate(-52 12 38)" fill="#7a4a2a" stroke="#4a2c1a" stroke-width="3"/></svg><b id="lbB">切る</b></button>
     <button class="act a" id="btnA" type="button" aria-label="つかむ・置く"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 26 V12 a3 3 0 0 1 6 0 V22 V9 a3 3 0 0 1 6 0 V22 V11 a3 3 0 0 1 6 0 V24 V16 a3 3 0 0 1 6 0 V30 q0 12 -12 12 h-4 q-8 0 -12 -8 l-5 -9 a3 3 0 0 1 5 -3 z" fill="#ffe2c8" stroke="#4a2c1a" stroke-width="3" stroke-linejoin="round"/></svg><b id="lbA">取る</b></button>
+    <button class="act sw" id="btnSw" type="button" hidden aria-label="コック交代">交代</button>
   </div>
 </div>
 </div>
@@ -73,6 +74,7 @@
     <label class="tg"><span>🔇 音をすべて消す</span><input type="checkbox" id="sMute"><i></i></label>
     <label class="tg"><span>👉 次の行動の案内</span><input type="checkbox" id="sGuide"><i></i></label>
     <label class="tg"><span>📳 振動</span><input type="checkbox" id="sVib"><i></i></label>
+    <label class="tg"><span>🔓 マップを全部開く（★なしで遊べる）</span><input type="checkbox" id="sOpen"><i></i></label>
     <button class="go" id="sClose" type="button">とじる</button>
   </div>
 </section>
@@ -90,6 +92,8 @@
     <h2 class="big-num"><span id="rServed">¥0</span></h2>
     <div class="break" id="rBreak"></div>
     <p class="best" id="rBest"></p>
+    <p class="opened" id="rOpen" hidden></p>
+    <div id="rMvp"></div>
     <div class="stats" id="rStats"></div>
     <div class="btns" id="rBtns"></div>
   </div>
