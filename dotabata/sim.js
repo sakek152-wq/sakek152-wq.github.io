@@ -148,8 +148,12 @@ function combine(a, b) {
 }
 const strip = it => isSoup(it.k) ? { k: it.k } : { k: it.k, st: it.st };
 
-/* ---------- コックの目の前のマス ---------- */
-export function facing(world, x, y, dx, dy) {
+/* ---------- コックの目の前のマス ----------
+   t（{x,y}）があれば、それが手の届く台ならそこを使う（各自の端末で選んだ狙い） */
+export const REACH = 0.62;   // 体の中心から台のいちばん近い点まで、この距離なら触れる
+export const cellDist = (x, y, cx, cy) => Math.hypot(x - Math.max(cx, Math.min(x, cx + 1)), y - Math.max(cy, Math.min(y, cy + 1)));
+export function facing(world, x, y, dx, dy, t) {
+  if (t && t.x >= 0 && isSolid(tileAt(world, t.x, t.y)) && cellDist(x, y, t.x, t.y) <= REACH + 0.2) return { x: t.x, y: t.y };
   const fx = Math.floor(x + dx * 0.8), fy = Math.floor(y + dy * 0.8);
   if (isSolid(tileAt(world, fx, fy))) return { x: fx, y: fy };
   // 斜めを向いているときは、近いほうの縦・横のマスも見る
@@ -160,9 +164,32 @@ export function facing(world, x, y, dx, dy) {
   for (const [ax, ay] of cand) if (isSolid(tileAt(world, ax, ay))) return { x: ax, y: ay };
   return null;
 }
+/* 狙う台を選ぶ：手が届き、だいたい向いている方向にある台のうち、
+   「使える台」→「近い・正面」の順に選ぶ。前に選んだ台は少し有利（狙いがチラチラ変わらない）
+   useful(x, y) → その台でいま何かできるか */
+const NOUSE = new Set(['#', 'x']);
+export function pickTarget(world, ch, prev, useful) {
+  const cx = Math.floor(ch.x), cy = Math.floor(ch.y);
+  let best = null, bs = 1e9;
+  for (let yy = cy - 1; yy <= cy + 1; yy++) for (let xx = cx - 1; xx <= cx + 1; xx++) {
+    const t = tileAt(world, xx, yy);
+    if (!isSolid(t) || NOUSE.has(t)) continue;
+    const d = cellDist(ch.x, ch.y, xx, yy);
+    const isPrev = prev && prev.x === xx && prev.y === yy;
+    if (d > REACH + (isPrev ? 0.12 : 0)) continue;
+    const vx = xx + 0.5 - ch.x, vy = yy + 0.5 - ch.y, vm = Math.hypot(vx, vy) || 1;
+    const dot = (vx * ch.dx + vy * ch.dy) / vm;
+    if (dot < (isPrev ? 0.05 : 0.25)) continue;
+    let sc = d + (1 - dot) * 0.6;
+    if (useful && useful(xx, yy)) sc -= 0.5;
+    if (isPrev) sc -= 0.22;
+    if (sc < bs) { bs = sc; best = { x: xx, y: yy }; }
+  }
+  return best;
+}
 
 /* ---------- つかむ・置く（A ボタン） ---------- */
-export function grab(world, who, x, y, dx, dy) {
+export function grab(world, who, x, y, dx, dy, t) {
   if (world.phase !== 'play') return false;
   // 手が空いていて、目の前（足元）に落ちている物があれば拾う
   if (!world.held[who] && world.floor && world.floor.length) {
@@ -171,7 +198,7 @@ export function grab(world, who, x, y, dx, dy) {
     world.floor.forEach((f, k) => { const d = Math.min(Math.hypot(f.x - px, f.y - py), Math.hypot(f.x - x, f.y - y)); if (d < bd) { bd = d; best = k; } });
     if (best >= 0) { const f = world.floor.splice(best, 1)[0]; world.held[who] = f.it; world.seq++; emit(world, { k: 'take', who, x: Math.floor(f.x), y: Math.floor(f.y) }); return true; }
   }
-  const f = facing(world, x, y, dx, dy); if (!f) return false;
+  const f = facing(world, x, y, dx, dy, t); if (!f) return false;
   const i = f.y * world.L.w + f.x, c = world.cells[i]; if (!c) return false;
   if (c.fire > 0) { emit(world, { k: 'hot', who }); return false; }
   const hand = world.held[who];
@@ -285,7 +312,7 @@ export function step(world, dt, chefs) {
       return;
     }
     if (hand) return;
-    const f = facing(w, ch.x, ch.y, ch.dx, ch.dy); if (!f) return;
+    const f = facing(w, ch.x, ch.y, ch.dx, ch.dy, ch.t); if (!f) return;
     const c = w.cells[f.y * w.L.w + f.x];
     if (!c || c.t !== 'C' || !c.item || c.fire > 0) return;
     const it = c.item;
@@ -405,6 +432,7 @@ export function moveChef(world, ch, inp, dt, other) {
   ch.vx += (tx - ch.vx) * Math.min(1, k * dt);
   ch.vy += (ty - ch.vy) * Math.min(1, k * dt);
   if (Math.hypot(inp.x, inp.y) > 0.2) { const m = Math.hypot(inp.x, inp.y); ch.dx = inp.x / m; ch.dy = inp.y / m; }
+  laneAssist(world, ch, inp, dt);
   // 速いときは細かく分けて動かす（すり抜け防止）
   const n = Math.max(1, Math.ceil(Math.hypot(ch.vx, ch.vy) * dt / (CHEF_R * 0.5)));
   for (let q = 0; q < n; q++) { ch.x += ch.vx * dt / n; ch.y += ch.vy * dt / n; collide(world, ch); }
@@ -418,6 +446,30 @@ export function moveChef(world, ch, inp, dt, other) {
   if ((here === 'a' || here === 'b') && P && P.a && P.b) {
     if (ch.warpLock !== here) { const to = P[here === 'a' ? 'b' : 'a']; ch.x = to.x; ch.y = to.y; ch.warpLock = here === 'a' ? 'b' : 'a'; ch.warped = (ch.warped || 0) + 1; }
   } else ch.warpLock = null;
+}
+// 角よけ・通路の真ん中寄せ：まっすぐ進もうとしているのに、体の端だけが台の角にかかるときは
+// 横へ少しずらして通す。入力が斜めのときは何もしない（プレイヤーの操作を優先）
+function laneAssist(world, ch, inp, dt) {
+  const m = Math.hypot(inp.x, inp.y); if (m < 0.3) return;
+  const horiz = Math.abs(inp.x) >= Math.abs(inp.y);
+  const main = horiz ? inp.x : inp.y, perp = horiz ? inp.y : inp.x;
+  if (Math.abs(perp) > 0.5 * Math.abs(main)) return;
+  const s = Math.sign(main), along = horiz ? ch.x : ch.y, across = horiz ? ch.y : ch.x;
+  const T = (a, b) => isSolid(horiz ? tileAt(world, a, b) : tileAt(world, b, a));
+  const front = Math.floor(along + s * (CHEF_R + 0.25));
+  if (front === Math.floor(along)) return;   // まだ次のマスの手前ではない
+  const row = Math.floor(across), off = across - (row + 0.5);
+  let to = null;
+  if (!T(front, row)) {
+    const lo = Math.floor(across - CHEF_R + 0.02), hi = Math.floor(across + CHEF_R - 0.02);
+    if ((lo !== row && T(front, lo)) || (hi !== row && T(front, hi))) to = row + 0.5;   // 角に肩が当たる → 真ん中へ
+  } else if (Math.abs(off) > 0.15) {
+    const nb = off > 0 ? row + 1 : row - 1;
+    if (!T(front, nb) && !T(Math.floor(along), nb)) to = nb + 0.5;   // 正面は台、となりの列は空いている → そちらへ
+  }
+  if (to == null) return;
+  const d = to - across, mv = Math.sign(d) * Math.min(Math.abs(d), SPEED * 0.9 * m * dt);
+  if (horiz) ch.y += mv; else ch.x += mv;
 }
 // 壁・台とのぶつかり：重なった分だけ、いちばん近い向きへ押し戻す（大きく飛ばされない）。
 // 壁に沿ってはすべるように、壁に向かう速さだけを消す

@@ -4,7 +4,7 @@
    ・「次にやること」のひと言と、光らせる台
    ・注文カードの工程の進み具合 */
 
-import { grab, facing, tileAt, isSolid, CHOPPABLE, THROWABLE, isSoup, ingKey } from './sim.js';
+import { grab, facing, pickTarget, tileAt, isSolid, CHOPPABLE, THROWABLE, isSoup, ingKey } from './sim.js';
 import { RECIPES } from './maps.js';
 
 const NAME = { lettuce: 'レタス', tomato: 'トマト', meat: '肉', bun: 'バンズ', soup: 'スープ', mushroom: 'きのこ', cheese: 'チーズ', fish: '魚', msoup: 'きのこスープ' };
@@ -17,13 +17,14 @@ const cellsWhere = (w, f) => { const r = []; for (let i = 0; i < w.cells.length;
 /* ---------- つかむ・置く を試す（世界の写しで） ---------- */
 export function tryGrab(world, who, ch) {
   if (!world.held[who] && world.floor && world.floor.some(fl => Math.min(Math.hypot(fl.x - ch.x - ch.dx * 0.55, fl.y - ch.y - ch.dy * 0.55), Math.hypot(fl.x - ch.x, fl.y - ch.y)) < 0.75)) return { ok: true, label: '拾う', kind: 'take' };
-  const f = facing(world, ch.x, ch.y, ch.dx, ch.dy);
+  const t = ch.t || null;
+  const f = facing(world, ch.x, ch.y, ch.dx, ch.dy, t);
   if (!f) return { ok: false, label: 'つかむ', why: '目の前に台がない' };
   const i = idx(world, f.x, f.y), c = world.cells[i];
   if (!c) return { ok: false, label: 'つかむ', why: '目の前に台がない', f };
-  const w2 = { ...world, cells: world.cells.slice(), held: world.held.map(clone), orders: world.orders.slice(), ev: [] };
+  const w2 = { ...world, cells: world.cells.slice(), held: world.held.map(clone), orders: world.orders.slice(), ev: [], sold: (world.sold || []).slice() };
   w2.cells[i] = clone(c);
-  const ok = grab(w2, who, ch.x, ch.y, ch.dx, ch.dy);
+  const ok = grab(w2, who, ch.x, ch.y, ch.dx, ch.dy, f);
   const e = w2.ev[w2.ev.length - 1];
   if (ok && e) {
     const label = { take: '取る', put: '置く', plate: 'のせる', trash: '捨てる', serve: '出す', wrong: '出す' }[e.k] || 'つかむ';
@@ -56,12 +57,26 @@ function whyNot(w, who, c) {
   return 'もう物が置いてある';
 }
 
+/* ---------- 狙う台を選ぶ（その台でいま何かできるかを調べて、できる台を優先） ---------- */
+export function aimTarget(world, who, ch, prev) {
+  const h = world.held[who];
+  return pickTarget(world, ch, prev, (x, y) => {
+    const i = idx(world, x, y), c = world.cells[i]; if (!c || c.fire > 0) return h && h.k === 'ext' ? !!(c && c.fire > 0) : false;
+    if (!h && c.t === 'C' && c.item && CHOPPABLE.includes(c.item.k) && c.item.st === 'raw') return true;
+    const w2 = { ...world, cells: world.cells.slice(), held: world.held.map(clone), orders: world.orders.slice(), ev: [], floor: [], sold: (world.sold || []).slice() };
+    w2.cells[i] = clone(c);
+    const ok = grab(w2, who, ch.x, ch.y, ch.dx, ch.dy, { x, y });
+    const e = ok && w2.ev[w2.ev.length - 1];
+    return !!e && e.k !== 'wrong';
+  });
+}
+
 /* ---------- 作業ボタン ---------- */
 export function workInfo(world, who, ch) {
   const h = world.held[who];
   if (h && h.k === 'ext') return { ok: true, label: '消火' };
   if (THROWABLE(h)) return { ok: true, label: '投げる' };
-  const f = facing(world, ch.x, ch.y, ch.dx, ch.dy);
+  const f = facing(world, ch.x, ch.y, ch.dx, ch.dy, ch.t);
   const c = f && world.cells[idx(world, f.x, f.y)];
   if (c && c.t === 'C' && c.item && CHOPPABLE.includes(c.item.k) && c.item.st === 'raw') return h ? { ok: false, label: '切る', why: '手を空けてから切る' } : { ok: true, label: '切る' };
   return { ok: false, label: '切る' };

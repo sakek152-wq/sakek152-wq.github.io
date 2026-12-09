@@ -11,7 +11,7 @@ import { createWorld, step, grab, throwItem, THROWABLE, moveChef, facing, isSoli
 import { MAPS, RECIPES, mapById } from './maps.js';
 import { createRenderer } from './render.js';
 import { createControls } from './input.js';
-import { tryGrab, workInfo, nextHint, orderProgress, STEPS } from './guide.js';
+import { tryGrab, aimTarget, workInfo, nextHint, orderProgress, STEPS } from './guide.js';
 import { spriteURL } from './sprites.js';
 import { audio } from './audio.js';
 
@@ -19,7 +19,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
 // このゲームのバージョン（更新のたびに上げる。version.json と同じにする）
-const BUILD = '20261209-4';
+const BUILD = '20261209-5';
 const Q = new URLSearchParams(location.search);
 const HUB = (Q.get('hub') || '').toUpperCase();
 const SOLO = Q.has('solo');
@@ -39,8 +39,8 @@ const buzz = p => { if (!SET.vib) return; try { navigator.vibrate && navigator.v
 const canvas = $('#cv'), R = createRenderer(canvas);
 let world = null, scr = 'menu', me = 0, isHost = true, session = null, names = ['あなた', ''];
 let paused = false, netDown = false, partnerGone = false;
-const mine = { x: 0, y: 0, vx: 0, vy: 0, dx: 0, dy: 1 };
-const other = { x: -9, y: -9, dx: 0, dy: 1, work: false, buf: [], seen: 0 };
+const mine = { x: 0, y: 0, vx: 0, vy: 0, dx: 0, dy: 1, t: null };
+const other = { x: -9, y: -9, dx: 0, dy: 1, t: null, work: false, buf: [], seen: 0 };
 let lastEv = -1, lastGid = null, lastSeq = -1, grabN = 0;
 const ctrl = createControls({ stickZone: $('#stick'), knob: $('#knob'), base: $('#base'), btnA: $('#btnA'), btnB: $('#btnB'), onGrab: () => { sound.unlock(); doGrab(); }, onB: () => { sound.unlock(); return doThrow(); } });
 
@@ -49,7 +49,7 @@ function idle() { world = createWorld('first', 1); world.phase = 'menu'; newGame
 const hasGame = () => world && world.phase !== 'menu';
 function newGameLocal() {   // 新しい回が始まった：自分のコックを最初の位置へ
   const s = world.L.spawn[me] || world.L.spawn[0];
-  Object.assign(mine, { x: s.x, y: s.y, vx: 0, vy: 0, dx: 0, dy: 1 });
+  Object.assign(mine, { x: s.x, y: s.y, vx: 0, vy: 0, dx: 0, dy: 1, t: null });
   lastEv = world.evn || 0; lastGid = world.gid; layout();
 }
 
@@ -66,8 +66,9 @@ function doGrab() {
   if (!world || scr !== 'play' || paused || netDown) return;
   const tr = tryGrab(world, me, mine);
   if (!tr.ok) { showWhy(tr.why); if (isHost) return; }
-  if (isHost) grab(world, me, mine.x, mine.y, mine.dx, mine.dy);
-  else session.sendSure({ k: 'g', x: mine.x, y: mine.y, dx: mine.dx, dy: mine.dy, n: ++grabN });
+  const t = tr.f || mine.t;
+  if (isHost) grab(world, me, mine.x, mine.y, mine.dx, mine.dy, t);
+  else session.sendSure({ k: 'g', x: mine.x, y: mine.y, dx: mine.dx, dy: mine.dy, tx: t ? t.x : -1, ty: t ? t.y : -1, n: ++grabN });
 }
 
 /* ---------- 毎ステップ（60Hz） ---------- */
@@ -79,17 +80,18 @@ const loop = createLoop({
     const frozen = paused || netDown || scr !== 'play' || world.phase !== 'play';
     const remoteNow = remotePos();
     moveChef(world, mine, frozen ? { x: 0, y: 0 } : R.stickToWorld(ctrl.x, ctrl.y), dt, session && remoteNow.x > -5 ? remoteNow : null);
+    mine.t = world.phase === 'play' ? aimTarget(world, me, mine, mine.t) : null;   // 狙う台（少しずれても狙いを保つ）
     if (isHost && !paused && !netDown && scr === 'play') {
       const chefs = [];
-      chefs[me] = { x: mine.x, y: mine.y, dx: mine.dx, dy: mine.dy, work: ctrl.work };
-      if (session) chefs[1 - me] = { x: other.x, y: other.y, dx: other.dx, dy: other.dy, work: other.work };
+      chefs[me] = { x: mine.x, y: mine.y, dx: mine.dx, dy: mine.dy, t: mine.t, work: ctrl.work };
+      if (session) chefs[1 - me] = { x: other.x, y: other.y, dx: other.dx, dy: other.dy, t: other.t, work: other.work };
       step(world, dt, chefs);
       if (world.phase === 'over' && scr === 'play') toResult();
     }
     // 切っている音
-    if (ctrl.work && scr === 'play' && !frozen && (chopT += dt) > 0.13) { chopT = 0; const f = facing(world, mine.x, mine.y, mine.dx, mine.dy); const c = f && world.cells[f.y * world.L.w + f.x]; if (c && c.t === 'C' && c.item && !world.held[me]) sound.chop(); }
+    if (ctrl.work && scr === 'play' && !frozen && (chopT += dt) > 0.13) { chopT = 0; const f = facing(world, mine.x, mine.y, mine.dx, mine.dy, mine.t); const c = f && world.cells[f.y * world.L.w + f.x]; if (c && c.t === 'C' && c.item && !world.held[me]) sound.chop(); }
     if (session) {
-      if ((sendC += dt) >= 1 / 30) { sendC = 0; session.sendFast({ k: 'c', x: r2(mine.x), y: r2(mine.y), dx: r2(mine.dx), dy: r2(mine.dy), w: ctrl.work ? 1 : 0 }); }
+      if ((sendC += dt) >= 1 / 30) { sendC = 0; session.sendFast({ k: 'c', x: r2(mine.x), y: r2(mine.y), dx: r2(mine.dx), dy: r2(mine.dy), tx: mine.t ? mine.t.x : -1, ty: mine.t ? mine.t.y : -1, w: ctrl.work ? 1 : 0 }); }
       if (isHost && (sendW += dt) >= 1 / 15) { sendW = 0; sendWorld(false); }
     }
     if ((saveT += dt) > 1) { saveT = 0; save(); }
@@ -492,9 +494,9 @@ function applyWorld(m) {
 function onMsg(m) {
   switch (m.k) {
     case 'start': break;
-    case 'c': other.x = m.x; other.y = m.y; other.dx = m.dx; other.dy = m.dy; other.work = !!m.w; other.buf.push({ t: performance.now(), ...m }); if (other.buf.length > 30) other.buf.shift(); break;
+    case 'c': other.x = m.x; other.y = m.y; other.dx = m.dx; other.dy = m.dy; other.t = m.tx >= 0 ? { x: m.tx, y: m.ty } : null; other.work = !!m.w; other.buf.push({ t: performance.now(), ...m }); if (other.buf.length > 30) other.buf.shift(); break;
     case 'w': if (!isHost) applyWorld(m); break;
-    case 'g': if (isHost && world && scr === 'play' && !paused) grab(world, 1 - me, m.x, m.y, m.dx, m.dy); break;
+    case 'g': if (isHost && world && scr === 'play' && !paused) grab(world, 1 - me, m.x, m.y, m.dx, m.dy, m.tx >= 0 ? { x: m.tx, y: m.ty } : null); break;
     case 'th': if (isHost && world && scr === 'play' && !paused) throwItem(world, 1 - me, m.x, m.y, m.dx, m.dy); break;
     case 'req':
       if (!isHost) break;
